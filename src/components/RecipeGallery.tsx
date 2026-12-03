@@ -144,7 +144,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
           </p>
         </div>
 
-        <div className="flex-wrap">
+        <div className="flex-wrap gallery-actions">
           <button type="button" className="btn btn-primary" onClick={onCreateRecipe}>
             <Plus size={16} />
             Eigenes Rezept

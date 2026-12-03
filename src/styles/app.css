@@ -260,7 +260,7 @@ button {
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
 }
 
@@ -498,19 +498,19 @@ button {
 /* Recipe Grid */
 .recipe-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 @media (min-width: 640px) {
   .recipe-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 980px) {
   .recipe-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -593,6 +593,7 @@ button {
 
 .recipe-card-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 10px 12px 12px 16px;
@@ -650,7 +651,7 @@ button {
 
 .recipe-metrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: auto;
 }
@@ -678,14 +679,14 @@ button {
 /* Calculator Layout */
 .calc-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
 
 @media (min-width: 900px) {
   .calc-layout {
-    grid-template-columns: 1.35fr 0.95fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
   }
 
   .calc-sidebar {
@@ -696,13 +697,13 @@ button {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 @media (min-width: 560px) {
   .form-grid-2 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -952,7 +953,7 @@ input[type='range'] {
 
 .timeline-item {
   display: grid;
-  grid-template-columns: 36px 1fr;
+  grid-template-columns: 36px minmax(0, 1fr);
   gap: 12px;
   position: relative;
   padding-bottom: 16px;
@@ -1240,6 +1241,23 @@ input[type='range'] {
   animation: popIn 0.16s ease;
 }
 
+/* On phones the actions wrap under the title at the left edge: anchor the menu
+   to the action row's left edge so it never runs off-screen. */
+@media (max-width: 560px) {
+  .gallery-actions {
+    position: relative;
+  }
+  .gallery-actions .menu-wrap {
+    position: static;
+  }
+  .gallery-actions .menu {
+    left: 0;
+    right: auto;
+    min-width: 270px;
+    max-width: calc(100vw - 32px);
+  }
+}
+
 .menu button {
   display: flex;
   align-items: center;
@@ -1373,7 +1391,7 @@ input[type='range'] {
 
 .size-chips {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 4px;
 }
