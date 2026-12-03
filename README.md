@@ -1,5 +1,38 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="public/favicon.svg" width="64" height="64" alt="HusoPizza">
 
-# HusoPizza
+# HusoPizza — Pizzateig & Backplan (PWA)
 
-Created in [T3 Code](https://t3.codes).
+Installierbare Progressive Web App (PWA) für Pizzateig mit anpassbaren Rezepten, Bäckerprozenten, Vorteig-Berechnung (Poolish & Biga), Rückwärts-/Vorwärts-Timeline und Erinnerungen.
+
+## Features
+
+- **12 kuratierte Pizzateig-Rezepte** (u. a. AVPN Tradizionale, Neapolitanisch 24h/48h, Poolish Canotto, 100 % Biga, Sauerteig Napoletana, New York Style, Tonda Romana, Detroit Pan, Pinsa, Teglia, 5h Feierabend-Teig) + eigene Rezepte erstellen, kopieren & JSON Import/Export.
+- **Präziser Teigrechner (Bäckerprozente):** Ballenanzahl, Ballengewicht, Hydration, Salz, Öl, Zucker/Honig, Frischhefe / Trockenhefe / Sauerteig (mit automatischer Hefe-Berechnung nach Gärzeit & Temperatur) sowie getrennte Vorteig-/Hauptteig-Zutaten.
+- **Interaktive Timeline & Reminder:** Rückwärts-Planung („Wann essen?“) oder Start ab jetzt, Live-Countdown, automatisches Nachjustieren bei Zeitabweichungen, Abwiege-Checkliste, Display-Wach-Schalter (Wake Lock), Browser-Benachrichtigungen + Signalton sowie **`.ics` Kalender-Export mit Alarmen** für zuverlässige Smartphone-Reminder.
+- **Offline-fähig (PWA):** Service Worker + Web App Manifest inkl. Icons.
+
+## App öffnen & installieren
+
+👉 **https://hofda.github.io/husopizza/**
+
+- **Android (Chrome):** Seite öffnen → Menü ⋮ → „App installieren“ / „Zum Startbildschirm hinzufügen“.
+- **iPhone (Safari):** Seite öffnen → Teilen-Symbol → „Zum Home-Bildschirm“. Benachrichtigungen funktionieren auf iOS nur in der installierten App (ab iOS 16.4).
+
+## Entwicklung & Start
+
+```bash
+npm install
+npm run dev
+```
+
+## Produktion & Tests
+
+```bash
+npm run build
+npm run preview
+npm test
+```
+
+## Deployment
+
+Jeder Push auf `main` baut die App per GitHub Actions (`.github/workflows/deploy.yml`) und veröffentlicht sie auf GitHub Pages unter `/husopizza/`.
