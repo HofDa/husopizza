@@ -41,6 +41,8 @@ export interface PizzaRecipe {
   saltPct: number;
   oilPct: number;
   sugarPct: number;
+  /** Milk kefir in baker's % of flour. Replaces part of the water: its water share counts towards hydrationPct. */
+  kefirPct?: number;
   yeastType: YeastType;
   autoYeast: boolean;
   /** Manual yeast/starter percentage of total flour (fresh yeast equivalent if fresh, IDY if dry, starter % if sourdough) */
@@ -69,6 +71,8 @@ export interface IngredientBreakdown {
   saltG: number;
   oilG: number;
   sugarG: number;
+  /** Milk kefir (added to the main dough at room temperature) */
+  kefirG: number;
   /** Effective yeast percentage of total flour (in the selected yeastType unit) */
   effectiveYeastPct: number;
   totalYeastG: number;
@@ -90,6 +94,7 @@ export interface IngredientBreakdown {
     saltG: number;
     oilG: number;
     sugarG: number;
+    kefirG: number;
     yeastG: number;
     prefermentG: number;
   };

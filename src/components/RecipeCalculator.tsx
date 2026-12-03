@@ -372,7 +372,7 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
             <span style={{ flex: 1, textAlign: 'left' }}>
               <strong>Profi-Einstellungen</strong>
               <small>
-                {recipe.hydrationPct} % Wasser · {recipe.saltPct.toFixed(1).replace('.', ',')} % Salz ·{' '}
+                {recipe.hydrationPct} % Wasser{recipe.kefirPct ? ` (${recipe.kefirPct} % Kefir)` : ''} · {recipe.saltPct.toFixed(1).replace('.', ',')} % Salz ·{' '}
                 {getYeastLabel(recipe.yeastType).replace(' (IDY)', '').replace(' (100% Hydr.)', '')}{' '}
                 {recipe.autoYeast ? 'auto' : 'manuell'} ·{' '}
                 {recipe.preferment.type === 'none'
@@ -465,6 +465,22 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                   value={recipe.sugarPct}
                   onChange={(e) => patch({ sugarPct: Number(e.target.value) })}
                 />
+              </div>
+
+              <div className="field">
+                <span className="field-label">
+                  <span>Kefir (ersetzt Wasser)</span>
+                  <span className="field-value">{recipe.kefirPct ?? 0} %</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={60}
+                  step={5}
+                  value={recipe.kefirPct ?? 0}
+                  onChange={(e) => patch({ kefirPct: Number(e.target.value) })}
+                />
+                <span className="hint">Zählt zu ~89 % als Wasser – macht den Teig zart & leicht säuerlich.</span>
               </div>
             </div>
           </div>
@@ -929,16 +945,22 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                 <div className="ingredient-name">
                   {calc.preferment.enabled ? 'Restliches Wasser' : 'Wasser'}
                 </div>
-                <div className="ingredient-sub">{recipe.hydrationPct} % Hydration</div>
+                <div className="ingredient-sub">
+                  {recipe.hydrationPct} % Hydration{calc.kefirG > 0 ? ' inkl. Kefir' : ''}
+                </div>
               </div>
-              <div className="ingredient-amount">
-                {formatWeight(
-                  calc.preferment.enabled || recipe.yeastType === 'sourdough'
-                    ? calc.mainDough.waterG
-                    : calc.totalWaterG,
-                )}
-              </div>
+              <div className="ingredient-amount">{formatWeight(calc.mainDough.waterG)}</div>
             </div>
+
+            {calc.kefirG > 0 && (
+              <div className="ingredient-row">
+                <div>
+                  <div className="ingredient-name">Kefir 🥛</div>
+                  <div className="ingredient-sub">{recipe.kefirPct} % · zimmerwarm, ersetzt Wasser</div>
+                </div>
+                <div className="ingredient-amount">{formatWeight(calc.kefirG)}</div>
+              </div>
+            )}
 
             <div className="ingredient-row">
               <div>

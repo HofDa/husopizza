@@ -5,6 +5,8 @@ import type { IngredientBreakdown, PizzaRecipe, YeastType } from '../types/pizza
  * Instant Dry Yeast (Trockenhefe) ≈ 1/3 of fresh yeast by weight.
  */
 export const FRESH_TO_DRY_RATIO = 1 / 3;
+/** Milk kefir is ~89 % water; that part counts towards the dough hydration */
+export const KEFIR_WATER_SHARE = 0.89;
 
 export function roundGrams(value: number, decimals = 1): number {
   const factor = Math.pow(10, decimals);
@@ -153,8 +155,11 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
   // totalFlour includes starterFlour (starter/2) and totalWater includes starterWater (starter/2).
   // So total weight denominator = 1 + hydration + salt + oil + sugar (+ commercial yeast if not sourdough).
   const commercialYeastPct = recipe.yeastType === 'sourdough' ? 0 : effectiveYeastPct;
+  // Kefir's water is already part of hydrationPct – only its solids add extra weight
+  const kefirPct = Math.max(0, recipe.kefirPct ?? 0);
   const totalPct =
     100 +
+    kefirPct * (1 - KEFIR_WATER_SHARE) +
     recipe.hydrationPct +
     recipe.saltPct +
     recipe.oilPct +
@@ -204,6 +209,10 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     mainWaterG = Math.max(0, mainWaterG - starterWater);
   }
 
+  // Kefir goes into the main dough and replaces part of its water (never more than is left)
+  const kefirG = Math.min(totalFlourG * (kefirPct / 100), mainWaterG / KEFIR_WATER_SHARE);
+  mainWaterG = Math.max(0, mainWaterG - kefirG * KEFIR_WATER_SHARE);
+
   // If preferment yeast exceeds totalYeastG (e.g. classic 1% Biga), adjust totalYeastG to reflect actual sum
   const actualTotalYeastG = prefEnabled ? prefYeastG + mainYeastG : totalYeastG;
 
@@ -214,6 +223,7 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     saltG: roundGrams(saltG, 1),
     oilG: roundGrams(oilG, 1),
     sugarG: roundGrams(sugarG, 1),
+    kefirG: roundGrams(kefirG, 1),
     effectiveYeastPct: roundGrams(effectiveYeastPct, 3),
     totalYeastG: roundGrams(actualTotalYeastG, 2),
     freshYeastEquivG: roundGrams(
@@ -238,6 +248,7 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
       saltG: roundGrams(saltG, 1),
       oilG: roundGrams(oilG, 1),
       sugarG: roundGrams(sugarG, 1),
+      kefirG: roundGrams(kefirG, 1),
       yeastG: roundGrams(mainYeastG, 2),
       prefermentG: roundGrams(prefFlourG + prefWaterG + prefYeastG, 1),
     },

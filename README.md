@@ -6,7 +6,7 @@ Installierbare Progressive Web App (PWA) für Pizzateig mit anpassbaren Rezepten
 
 ## Features
 
-- **12 kuratierte Pizzateig-Rezepte** (u. a. AVPN Tradizionale, Neapolitanisch 24h/48h, Poolish Canotto, 100 % Biga, Sauerteig Napoletana, New York Style, Tonda Romana, Detroit Pan, Pinsa, Teglia, 5h Feierabend-Teig) + eigene Rezepte erstellen, kopieren & JSON Import/Export.
+- **13 kuratierte Pizzateig-Rezepte** (u. a. AVPN Tradizionale, Kefir-Pizza, Neapolitanisch 24h/48h, Poolish Canotto, 100 % Biga, Sauerteig Napoletana, New York Style, Tonda Romana, Detroit Pan, Pinsa, Teglia, 5h Feierabend-Teig) + eigene Rezepte erstellen, kopieren & JSON Import/Export.
 - **Präziser Teigrechner (Bäckerprozente):** Ballenanzahl, Ballengewicht, Hydration, Salz, Öl, Zucker/Honig, Frischhefe / Trockenhefe / Sauerteig (mit automatischer Hefe-Berechnung nach Gärzeit & Temperatur) sowie getrennte Vorteig-/Hauptteig-Zutaten.
 - **Interaktive Timeline & Reminder:** Rückwärts-Planung („Wann essen?“) oder Start ab jetzt, Live-Countdown, automatisches Nachjustieren bei Zeitabweichungen, Abwiege-Checkliste, Display-Wach-Schalter (Wake Lock), Browser-Benachrichtigungen + Signalton sowie **`.ics` Kalender-Export mit Alarmen** für zuverlässige Smartphone-Reminder.
 - **Offline-fähig (PWA):** Service Worker + Web App Manifest inkl. Icons.

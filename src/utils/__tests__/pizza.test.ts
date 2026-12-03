@@ -99,3 +99,22 @@ describe('timeline & ICS', () => {
     expect(ics).toContain('END:VCALENDAR');
   });
 });
+
+describe('kefir', () => {
+  it('replaces part of the water with kefir and keeps total weight & hydration', () => {
+    const kefir = PRESET_RECIPES.find((r) => r.id === 'kefir-24h')!;
+    const r = calculateDough(kefir);
+    expect(r.kefirG).toBeGreaterThan(0);
+    // kefir water + plain water = target hydration
+    expect(Math.abs(r.mainDough.waterG + r.kefirG * 0.89 - r.totalWaterG)).toBeLessThan(1);
+    const sum = r.totalFlourG + r.mainDough.waterG + r.kefirG + r.saltG + r.oilG + r.sugarG + r.totalYeastG;
+    expect(Math.abs(sum - r.totalDoughWeightG)).toBeLessThan(1.5);
+  });
+
+  it('never lets kefir push the water below zero', () => {
+    const base = PRESET_RECIPES.find((r) => r.id === 'neapolitan-24h')!;
+    const r = calculateDough({ ...base, kefirPct: 200 });
+    expect(r.mainDough.waterG).toBeGreaterThanOrEqual(0);
+    expect(r.kefirG * 0.89).toBeLessThanOrEqual(r.totalWaterG + 0.5);
+  });
+});

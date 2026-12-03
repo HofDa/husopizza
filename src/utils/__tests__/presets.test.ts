@@ -39,6 +39,7 @@ describe('preset recipes', () => {
           calc.mainDough.saltG +
           calc.mainDough.oilG +
           calc.mainDough.sugarG +
+          calc.mainDough.kefirG +
           calc.mainDough.prefermentG;
         expect(Math.abs(sum - calc.totalDoughWeightG)).toBeLessThan(2);
       });

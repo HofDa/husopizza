@@ -269,13 +269,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     {
       key: 'main-water',
       label: calc.preferment.enabled ? 'Restliches Wasser' : 'Wasser',
-      amount: formatWeight(
-        calc.preferment.enabled || session.yeastType === 'sourdough'
-          ? calc.mainDough.waterG
-          : calc.totalWaterG,
-      ),
+      amount: formatWeight(calc.mainDough.waterG),
       group: 'Hauptteig',
     },
+    ...((calc.kefirG ?? 0) > 0
+      ? [{ key: 'main-kefir', label: 'Kefir (zimmerwarm)', amount: formatWeight(calc.kefirG), group: 'Hauptteig' }]
+      : []),
     {
       key: 'main-salt',
       label: 'Salz',

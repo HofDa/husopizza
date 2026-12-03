@@ -12,6 +12,7 @@ const STYLE_EMOJI: Record<string, string> = {
   römisch: '🏛️',
   'pan pizza': '🍳',
   pinsa: '🥖',
+  kefir: '🥛',
   eigenes: '✨',
 };
 
