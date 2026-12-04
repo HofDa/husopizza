@@ -5,7 +5,7 @@
 
 export type ToppingUnit = 'g' | 'ml' | 'Blätter' | 'Zehe' | 'Stk';
 
-export type ToppingCategory = 'klassisch' | 'italien' | 'gourmet' | 'preis' | 'verrueckt' | 'suess';
+export type ToppingCategory = 'klassisch' | 'italien' | 'gourmet' | 'preis' | 'kult' | 'verrueckt' | 'suess';
 
 export interface ToppingIngredient {
   /** Aggregation key – identical keys are summed up across pizzas */
@@ -37,7 +37,8 @@ export const TOPPING_CATEGORIES: { id: ToppingCategory; label: string }[] = [
   { id: 'klassisch', label: '🍅 Klassisch' },
   { id: 'italien', label: '🇮🇹 Italien' },
   { id: 'gourmet', label: '✨ Gourmet' },
-  { id: 'preis', label: '🏆 Preisgekrönt & Kult' },
+  { id: 'preis', label: '🏆 Preisgekrönt' },
+  { id: 'kult', label: '⭐ Kult & Legenden' },
   { id: 'verrueckt', label: '🤪 Verrückt' },
   { id: 'suess', label: '🍫 Süß' },
 ];
@@ -92,7 +93,8 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     hint: 'Tomate, Fior di Latte, Basilikum',
     howTo:
       'Tomaten mit etwas Salz von Hand zerdrücken, dünn verstreichen, Mozzarella zupfen und gut abtropfen lassen. Basilikum vor oder direkt nach dem Backen, zum Schluss Olivenöl.',
-    story: 'Der Legende nach 1889 in Neapel für Königin Margherita gebacken – in den Farben Italiens.',
+    story:
+      'Der Legende nach 1889 von Raffaele Esposito für Königin Margherita gebacken – in den Farben Italiens. Tatsächlich ist eine Pizza mit Tomate, Mozzarella und Basilikum schon aus dem Jahr 1830 beschrieben.',
     ingredients: [TOMATO(80), MOZZARELLA(100), BASIL(4), PARMESAN(5), OIL(5)],
   },
   {
@@ -102,7 +104,8 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     category: 'klassisch',
     hint: 'Tomate, Knoblauch, Oregano – ohne Käse',
     howTo: 'Tomate verstreichen, Knoblauch in hauchdünnen Scheiben und Oregano darüber, kräftig Olivenöl. Fertig.',
-    story: 'Die älteste Pizza Neapels – einer der zwei Klassiker, die die AVPN offiziell anerkennt.',
+    story:
+      'Eine der zwei Ur-Pizzen Neapels. „L’Antica Pizzeria da Michele“ (seit 1870) backt bis heute nur zwei Sorten: Marinara und Margherita – weltberühmt, seit Julia Roberts dort 2010 in „Eat Pray Love“ eine Pizza aß.',
     ingredients: [TOMATO(100), GARLIC(1), OREGANO(1), OIL(8)],
   },
   {
@@ -401,63 +404,258 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     ingredients: [CREME_FRAICHE(60), BACON(50), ONION(50), PEPPER(0.5)],
   },
 
-  // ---------------- Preisgekrönt & Kult ----------------
+  // ---------------- Preisgekrönt ----------------
   {
     id: 'weltmeister-margherita',
-    name: 'Weltmeister-Margherita',
+    name: 'Gemignani-Margherita',
     emoji: '🏆',
     category: 'preis',
-    hint: 'Die Pizza, mit der man Weltmeister wird',
+    hint: 'Weltmeister-Pizza Neapel 2007',
     howTo:
-      'Puristisch: San-Marzano-Tomaten nur mit Salz zerdrücken, Büffelmozzarella gut abtropfen lassen, wenig Belag, 60–90 Sek. bei 450 °C.',
+      'Puristisch: San-Marzano-Tomaten nur mit Meersalz zerdrücken, Fior di Latte gut abtropfen lassen, Basilikum, Olivenöl – wenig Belag, sehr heißer Ofen.',
     story:
-      'Mit einer klassischen Margherita gewann Tony Gemignani 2007 die World Pizza Cup in Neapel – und Johnny Di Francesco (480 Gradi, Melbourne) 2014 die Pizza-WM in Parma.',
-    ingredients: [TOMATO(70), BUFALA(80), BASIL(4), OIL(5)],
+      'Mit genau diesem Belag gewann Tony Gemignani 2007 in Neapel die World Pizza Cup (Trofeo Città di Napoli) – als erster Amerikaner und erster Nicht-Neapolitaner überhaupt.',
+    ingredients: [TOMATO(80), MOZZARELLA(90), BASIL(4), OIL(5), ing('sea-salt', 'Meersalz', 'g', { pantry: true })(0.5)],
+  },
+  {
+    id: 'di-francesco-margherita',
+    name: 'Margherita STG (Parma 2014)',
+    emoji: '🥇',
+    category: 'preis',
+    hint: 'Büffelmozzarella, Basilikum – Weltmeister aus Melbourne',
+    howTo:
+      'Margherita nach den STG-Regeln: dünne Mitte, luftiger Rand, Tomate, Büffelmozzarella in Stücken, frisches Basilikum, ein Faden Olivenöl. 60–90 Sek. bei 430–480 °C.',
+    story:
+      'Johnny Di Francesco („400 Gradi“, Melbourne) gewann 2014 bei der Pizza-WM in Parma die Margherita-Kategorie (STG) – gegen über 600 Pizzaioli aus 35 Ländern. Sein Geheimnis laut eigener Aussage: italienisches Mehl, bester Büffelmozzarella, frisches Basilikum.',
+    ingredients: [TOMATO(80), BUFALA(90), BASIL(5), OIL(5)],
   },
   {
     id: 'margherita-sbagliata',
     name: 'Margherita sbagliata',
     emoji: '🎨',
     category: 'preis',
-    hint: 'Die „falsche“ Margherita: Tomate kommt kalt drauf',
+    hint: 'Franco Pepes „falsche“ Margherita: Tomate kommt roh drauf',
     howTo:
-      'Nur mit Mozzarella backen. Danach rohes Tomatenpüree in Streifen oder Tupfen, dazu ein paar Tropfen Basilikum-Öl (Basilikum + Olivenöl gemixt).',
+      'Nur mit Büffelmozzarella und Olivenöl backen. Danach rohes Tomatenpüree in Streifen darüberziehen und Tupfen von Basilikum-Reduktion (Basilikum mit Öl fein gemixt) setzen.',
     story:
-      'Signature-Pizza von Franco Pepe aus Caiazzo – seine Pizzeria „Pepe in Grani“ wurde von „50 Top Pizza“ zur besten Pizzeria der Welt gekürt.',
+      'Signature-Pizza von Franco Pepe („Pepe in Grani“, Caiazzo), dessen Pizzeria mehrfach die Rangliste „50 Top Pizza“ anführte. Der Trick: Die lokale Tomatensorte „Pomodoro riccio“ verträgt die Ofenhitze nicht – also kommt sie roh und kalt nach dem Backen drauf.',
     ingredients: [
-      MOZZARELLA(90),
+      BUFALA(90),
+      OIL(5),
       TOMATO(40, { after: true }),
-      ing('basil-oil', 'Basilikum-Öl (Basilikum + Olivenöl)', 'ml', { after: true })(8),
+      ing('basil-oil', 'Basilikum-Reduktion (Basilikum + Olivenöl)', 'ml', { after: true })(8),
+    ],
+  },
+  {
+    id: 'ricordi-infanzia',
+    name: 'Ragù-Pizza „Kindheitserinnerung“',
+    emoji: '🍖',
+    category: 'preis',
+    hint: 'Geschmortes Ragù, Parmesan-Fondue – Weltbeste Pizzeria 2026',
+    howTo:
+      'Neapolitanisches Rinder-Ragù (mind. 12 Std. geschmort) statt Tomate dünn verstreichen und backen. Danach warme Parmesan-Fondue (Parmesan in heißer Sahne geschmolzen) und frisches Basilikum.',
+    story:
+      'Inspiriert von „Ricordi d’Infanzia“ von Michele Pascarella, dessen „Napoli on the Road“ in London 2026 von „50 Top Pizza“ zur besten Pizzeria der Welt gekürt wurde. Das Ragù ist das Rezept seiner Großmutter – der Duft, mit dem er als Kind am Wochenende aufwachte.',
+    ingredients: [
+      ing('ragu', 'Neapolitanisches Rinder-Ragù')(90),
+      PARMESAN(25, { after: true }),
+      ing('cream', 'Sahne', 'g', { after: true })(20),
+      BASIL(4, { after: true }),
+    ],
+  },
+  {
+    id: 'filetti',
+    name: 'Filetti',
+    emoji: '🍒',
+    category: 'preis',
+    hint: 'Kirschtomaten, Büffelmozzarella, Knoblauch – von der Weltbesten 2024/25',
+    howTo:
+      'Kirschtomaten halbieren, mit Knoblauchscheiben, Meersalz und Olivenöl marinieren, auf Büffelmozzarella verteilen, nach dem Backen Basilikum.',
+    story:
+      'Ein Klassiker auf der kurzen Karte von Anthony Mangieris „Una Pizza Napoletana“ in New York – laut „50 Top Pizza“ 2024 und 2025 die beste Pizzeria der Welt (2025 geteilt mit „I Masanielli“).',
+    ingredients: [
+      CHERRY_TOMATOES(90),
+      BUFALA(80),
+      GARLIC(1),
+      BASIL(4),
+      OIL(6),
+      ing('sea-salt', 'Meersalz', 'g', { pantry: true })(0.5),
+    ],
+  },
+  {
+    id: 'montanara-starita',
+    name: 'Montanara (frittiert)',
+    emoji: '🫕',
+    category: 'preis',
+    hint: 'Erst frittiert, dann gebacken – Caputo Cup 2013',
+    howTo:
+      'Teigling auf ca. 20 cm ausziehen und in 180 °C heißem Öl ca. 1 Min. goldgelb frittieren, abtropfen lassen. Dann Tomate, geräucherte Provola, Parmesan und Basilikum drauf und kurz im heißen Ofen fertigbacken.',
+    story:
+      'Spezialität von „Starita a Materdei“ in Neapel (seit 1901). Mit der „Montanara Starita“ gewann Giorgia Caporuscio 2013 die Kategorie „Classica“ beim Caputo Cup in Neapel.',
+    ingredients: [
+      ing('frying-oil', 'Frittieröl (z. B. Erdnussöl)', 'ml', { pantry: true })(150),
+      TOMATO(70),
+      PROVOLA(60),
+      PARMESAN(10),
+      BASIL(3),
     ],
   },
   {
     id: 'detroit-champion',
-    name: 'Detroit Red Top',
-    emoji: '🥇',
+    name: 'Detroit BBQ Chicken',
+    emoji: '🍗',
     category: 'preis',
-    hint: 'Käse bis zum Rand, Soße in Streifen obendrauf',
+    hint: 'Detroit-Style mit BBQ-Hähnchen – Weltmeister 2012',
     howTo:
-      'Für den Detroit-Teig: Pepperoni direkt auf den Teig, Käse bis an den Formrand (für die Frico-Kante), Tomatensoße in zwei Streifen obendrauf.',
+      'Für den Detroit-Teig in der Form: Hähnchen und rote Zwiebel auf den Teig, Käse bis an den Formrand (für die knusprige Käsekante), nach dem Backen BBQ-Soße in Streifen.',
     story:
-      'Shawn Randazzo wurde 2012 auf der International Pizza Expo in Las Vegas mit einer Detroit-Style-Pizza Weltmeister – und machte den Stil weltweit bekannt.',
+      'Inspiriert von Shawn Randazzo: Er wurde 2012 auf der International Pizza Expo in Las Vegas „World Champion Pizza Maker“ – sein „Tangy BBQ Chicken“ im Detroit-Stil wurde dort zur „World’s Best Pizza“ gekürt.',
     ingredients: [
-      CHEDDAR(70),
-      MOZZARELLA(60),
-      ing('pepperoni', 'Pepperoni / Peperoniwurst')(40),
-      TOMATO(70),
-      OREGANO(0.5),
+      ing('chicken', 'Hähnchen (gegart, gezupft)')(70),
+      RED_ONION(20),
+      CHEDDAR(60),
+      MOZZARELLA(50),
+      ing('bbq-sauce', 'BBQ-Soße', 'g', { after: true })(35),
     ],
   },
+  {
+    id: 'bianco-rosa',
+    name: 'Rosa',
+    emoji: '🌹',
+    category: 'preis',
+    hint: 'Rote Zwiebel, Parmesan, Rosmarin, Pistazien',
+    howTo:
+      'Ohne Tomate: Rote Zwiebel hauchdünn hobeln und mit Olivenöl marinieren, bis sie weich ist. Parmesan reiben, Zwiebel, Rosmarin und grob gehackte Pistazien drauf, backen.',
+    story:
+      'Kultpizza von Chris Bianco („Pizzeria Bianco“, Phoenix) – 2003 erster Pizzaiolo mit einem James Beard Award. Inspiriert von einer Focaccia aus Italien, mit Pistazien aus Arizona; „Rosa“ heißt sie wegen der rosa Zwiebeln.',
+    ingredients: [
+      PARMESAN(45),
+      RED_ONION(30),
+      ing('rosemary', 'Rosmarin', 'g', { pantry: true })(1),
+      ing('pistachio-baked', 'Pistazien (ungesalzen)')(15),
+      OIL(6),
+    ],
+  },
+
+  // ---------------- Kult & Legenden ----------------
   {
     id: 'hot-honey-soppressata',
     name: 'Soppressata & Hot Honey',
     emoji: '🍯',
-    category: 'preis',
-    hint: 'Scharfe Salami + Chili-Honig nach dem Ofen',
-    howTo: 'Wie eine Diavola backen, nach dem Ofen Chili-Honig in feinen Fäden darüber ziehen.',
+    category: 'kult',
+    hint: 'Der Ursprung des Hot-Honey-Trends',
+    howTo: 'Tomate, Fior di Latte, scharfe Soppressata und Parmesan backen, nach dem Ofen Chili-Honig in feinen Fäden darüber.',
     story:
-      'Kultpizza aus „Paulie Gee’s“ in Brooklyn: Die Kombi aus scharfer Salami und Chili-Honig hat Hot Honey weltweit berühmt gemacht.',
+      'Mike Kurtz brachte als Aushilfe bei „Paulie Gee’s“ in Brooklyn seinen selbstgemachten Chili-Honig mit – auf scharfer Soppressata wurde daraus die „Hellboy“. Gäste wollten den Honig kaufen, und „Mike’s Hot Honey“ wurde ein Welterfolg.',
     ingredients: [TOMATO(80), MOZZARELLA(90), SALAMI_HOT(40), PARMESAN(5), HOT_HONEY(10)],
+  },
+  {
+    id: 'white-clam',
+    name: 'White Clam Pie',
+    emoji: '🦪',
+    category: 'kult',
+    hint: 'Venusmuscheln, Knoblauch, Pecorino – ohne Mozzarella',
+    howTo:
+      'Frische Venusmuscheln öffnen (kurz dämpfen), auslösen. Teig mit Olivenöl, viel gehacktem Knoblauch, Oregano und Pecorino belegen, Muscheln drauf, sehr heiß backen. Nur mit frischen Muscheln!',
+    story:
+      'Die Signature-Pizza von „Frank Pepe Pizzeria Napoletana“ in New Haven (seit 1925) – Vorbild für den ganzen New-Haven-Stil. Wann genau Frank Pepe sie erfand, ist umstritten. Gibt es dort nur, wenn frische Muscheln da sind.',
+    ingredients: [
+      ing('clams', 'Venusmuscheln (frisch, mit Schale)')(250),
+      GARLIC(2),
+      OREGANO(1),
+      PECORINO(15),
+      OIL(10),
+    ],
+  },
+  {
+    id: 'detroit-red-top',
+    name: 'Detroit Red Top',
+    emoji: '🟥',
+    category: 'kult',
+    hint: 'Käse bis zum Rand, Soße in Streifen obendrauf',
+    howTo:
+      'Für den Detroit-Teig: Pepperoni direkt auf den Teig, Käse bis an den Formrand (für die Frico-Kante), Tomatensoße nach dem Backen in zwei Streifen obendrauf.',
+    story:
+      'Geboren 1946 in „Buddy’s Rendezvous“ in Detroit: Gus Guerra backte seine Pizza eckig – der Legende nach in Stahlwannen aus den Autofabriken der Stadt.',
+    ingredients: [
+      ing('pepperoni', 'Pepperoni / Peperoniwurst')(40),
+      CHEDDAR(70),
+      MOZZARELLA(60),
+      TOMATO(70, { after: true }),
+      OREGANO(0.5),
+    ],
+  },
+  {
+    id: 'chicago-deep-dish',
+    name: 'Chicago Deep Dish',
+    emoji: '🥧',
+    category: 'kult',
+    hint: 'Pizza-Kuchen: Käse unten, Tomate oben',
+    howTo:
+      'In einer hohen, geölten Form: Teig hochziehen, Mozzarella-Scheiben auf den Boden, rohe Salsiccia als flache Platte darüber, stückige Tomaten obendrauf, Parmesan. 25–30 Min. bei 220 °C.',
+    story:
+      'Seit 1943 in der „Pizzeria Uno“ in Chicago gebacken. Wer sie erfunden hat, ist bis heute umstritten – genannt werden Ike Sewell, Ric Riccardo, Rudy Malnati Sr. und die Köchin Alice May Redmond.',
+    ingredients: [
+      MOZZARELLA(130),
+      SAUSAGE(90),
+      ing('crushed-tomatoes', 'Stückige Tomaten')(130),
+      PARMESAN(10),
+      OREGANO(0.5),
+    ],
+  },
+  {
+    id: 'di-fara',
+    name: 'Di Fara Classic',
+    emoji: '✂️',
+    category: 'kult',
+    hint: 'Basilikum mit der Schere, Olivenöl nach dem Ofen',
+    howTo:
+      'Tomate, Mozzarella und frisch geriebener Grana Padano. Nach dem Backen kräftig Olivenöl drüber und frisches Basilikum mit der Küchenschere darüberschnippeln.',
+    story:
+      'Dom DeMarco backte ab 1965 in „Di Fara“ in Brooklyn fast jede Pizza selbst – mit Basilikum vom Fensterbrett und Olivenöl aus einer Kanne wie eine Gießkanne. New Yorker standen dafür stundenlang an. DeMarco starb 2022.',
+    ingredients: [
+      TOMATO(80),
+      MOZZARELLA(90),
+      ing('grana', 'Grana Padano')(15),
+      OIL(10, { after: true }),
+      BASIL(6, { after: true }),
+    ],
+  },
+  {
+    id: 'pepperoni-cups',
+    name: 'Pepperoni-Cups Sizilianisch',
+    emoji: '🌶️',
+    category: 'kult',
+    hint: 'Eckig, scharf, Salami-Schälchen voller Chiliöl',
+    howTo:
+      'Am besten mit Blech- oder Pfannenteig: Fra-Diavolo-Soße (Tomate mit Knoblauch, Zwiebel, Chili), Mozzarella, etwas Pecorino und dicht an dicht dicke Pepperoni-Scheiben, die sich im Ofen zu Schälchen wölben.',
+    story:
+      'Inspiriert von der eckigen Kultpizza von „Prince Street Pizza“ in Manhattan – berühmt für die knusprigen Pepperoni-Cups, in denen sich das Chiliöl sammelt.',
+    ingredients: [
+      TOMATO(90),
+      GARLIC(1),
+      CHILI(1),
+      MOZZARELLA(100),
+      PECORINO(10),
+      ing('pepperoni-cups', 'Pepperoni (dick, „cupping“)')(60),
+    ],
+  },
+  {
+    id: 'mastunicola',
+    name: 'Mastunicola',
+    emoji: '📜',
+    category: 'kult',
+    hint: 'Die Ur-Pizza Neapels – aus der Zeit vor der Tomate',
+    howTo:
+      'Teig mit Schmalz bestreichen, reichlich Pecorino, frisches Basilikum und schwarzer Pfeffer. Simpel, uralt, überraschend gut.',
+    story:
+      'So aß man Pizza in Neapel, bevor die Tomate kam: Schmalz, Schafskäse und Basilikum. Der Name soll von einem Bäcker namens „Mastunicola“ stammen – belegt ist das nicht. Heute holen neapolitanische Pizzerien sie wieder auf die Karte.',
+    ingredients: [
+      ing('lard', 'Schmalz (Strutto)')(12),
+      PECORINO(30),
+      BASIL(6),
+      PEPPER(1),
+    ],
   },
   {
     id: 'prosciutto-rucola',
@@ -477,8 +675,9 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     category: 'verrueckt',
     hint: 'Schinken & Ananas – die ewige Streitfrage',
     howTo: 'Ananas gut abtropfen lassen und klein schneiden, damit der Boden knusprig bleibt.',
-    story: 'Erfunden 1962 nicht auf Hawaii, sondern von Sam Panopoulos in Kanada.',
-    ingredients: [TOMATO(80), MOZZARELLA(90), HAM(50), ing('pineapple', 'Ananas (abgetropft)')(60)],
+    story:
+      'Erfunden 1962 nicht auf Hawaii, sondern von Sam Panopoulos im „Satellite Restaurant“ in Chatham (Kanada) – ursprünglich mit Schinken und Speck. Den Namen gab angeblich die Ananasdose.',
+    ingredients: [TOMATO(80), MOZZARELLA(90), HAM(40), BACON(15), ing('pineapple', 'Ananas (abgetropft)')(60)],
   },
   {
     id: 'africana',
@@ -487,7 +686,8 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     category: 'verrueckt',
     hint: 'Banane, Curry, Erdnüsse, Schinken',
     howTo: 'Bananenscheiben und Schinken auf den Käse, Curry darüber, nach dem Backen gehackte Erdnüsse.',
-    story: 'Klingt verrückt, ist in Schweden ein ganz normaler Pizzeria-Klassiker.',
+    story:
+      'Klingt verrückt, ist in Schweden ein Pizzeria-Klassiker. Eine Kampagne von VisitSweden nannte Ananas, Banane und Curry mal „die schwedischste Pizza, die es gibt“.',
     ingredients: [
       TOMATO(80),
       MOZZARELLA(80),
@@ -504,7 +704,7 @@ export const PIZZA_TOPPINGS: PizzaTopping[] = [
     category: 'verrueckt',
     hint: 'Würstchen & Pommes auf der Pizza',
     howTo: 'Pommes vorher im Ofen/Airfryer halb fertig backen, mit Würstchenscheiben auf den Mozzarella.',
-    story: 'In Neapel tatsächlich die Lieblingspizza aller Kinder.',
+    story: 'In Italien ein Klassiker auf jeder Kinderkarte – und heimlich auch bei Erwachsenen.',
     ingredients: [
       MOZZARELLA(90),
       ing('wiener', 'Wiener Würstchen')(60),

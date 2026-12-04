@@ -51,6 +51,10 @@ const PACKS: Record<string, { size: number; label: (n: number) => string }> = {
   macaroni: { size: 500, label: (n) => (n === 1 ? '1 Packung à 500 g' : `${n} Packungen à 500 g`) },
   marshmallows: { size: 200, label: (n) => (n === 1 ? '1 Tüte à 200 g' : `${n} Tüten à 200 g`) },
   chocolate: { size: 100, label: (n) => (n === 1 ? '1 Tafel' : `${n} Tafeln`) },
+  clams: { size: 1000, label: (n) => (n === 1 ? '1 kg Netz' : `${n} kg`) },
+  'crushed-tomatoes': { size: 400, label: (n) => (n === 1 ? '1 Dose à 400 g' : `${n} Dosen à 400 g`) },
+  'bbq-sauce': { size: 250, label: () => '1 Flasche' },
+  'frying-oil': { size: 1000, label: (n) => (n === 1 ? '1 Liter' : `${n} Liter`) },
 };
 
 function packHint(key: string, amount: number): string | undefined {

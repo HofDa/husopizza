@@ -78,7 +78,7 @@ describe('topping catalogue', () => {
       t.ingredients.forEach((i) => expect(i.amount).toBeGreaterThan(0));
     }
     // Award pizzas carry their story
-    PIZZA_TOPPINGS.filter((t) => t.category === 'preis').forEach((t) => expect(t.story).toBeTruthy());
+    PIZZA_TOPPINGS.filter((t) => t.category === 'preis' || t.category === 'kult').forEach((t) => expect(t.story).toBeTruthy());
   });
 
   it('builds a sensible list for every single topping', async () => {
