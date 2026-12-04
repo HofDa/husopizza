@@ -1947,10 +1947,7 @@ input[type='range'] {
 }
 
 .topping-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 12px;
+  padding: 8px 8px 8px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg);
@@ -1960,6 +1957,30 @@ input[type='range'] {
 .topping-row.active {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
   background: color-mix(in srgb, var(--primary) 6%, var(--bg-elevated));
+}
+
+.topping-row.open {
+  grid-column: 1 / -1;
+}
+
+.topping-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topping-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  border-radius: 8px;
 }
 
 .topping-emoji {
@@ -2075,4 +2096,142 @@ input[type='range'] {
 .card-icon-actions .btn-icon {
   width: 32px;
   height: 32px;
+}
+
+
+.topping-details {
+  margin: 8px 2px 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: popIn 0.16s ease;
+}
+
+.topping-story {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--amber) 12%, var(--bg-elevated));
+  font-style: italic;
+}
+
+.topping-ing {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.topping-ing-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.topping-howto {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.my-pizzas {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.my-pizzas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  margin-bottom: 8px;
+}
+
+.my-pizzas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.my-pizza-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: var(--bg-elevated);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+.topping-cats {
+  position: relative;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 10px;
+  padding: 2px 0;
+}
+
+.topping-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.topping-cats .chip {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chip-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.7rem;
+}
+.chip.active .chip-count { background: var(--primary-fg); color: var(--primary); }
+
+.cheat-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cheat-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 0.86rem;
+}
+
+.cheat-item p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+
+.cheat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cheat-item .cheat-after {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.topping-cats::after {
+  content: '';
+  flex: 0 0 8px;
 }

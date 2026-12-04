@@ -50,7 +50,7 @@ describe('shopping list', () => {
     expect(mozz.amount).toBe('410 g');
     expect(mozz.buy).toBe('4 Kugeln à 125 g');
     expect(items.find((i) => i.key === 'fresh-yeast')!.buy).toBe('1 Würfel (42 g)');
-    expect(items.find((i) => i.key === 'top-salami')).toBeTruthy();
+    expect(items.find((i) => i.key === 'top-salami-hot')).toBeTruthy();
     const text = shoppingListToText(neo, items, { margherita: 2, diavola: 2 }, 'Pizzen');
     expect(text).toContain('2× Margherita, 2× Diavola');
     expect(text).toContain('Belag:');
@@ -63,3 +63,46 @@ describe('shopping list', () => {
     expect(buildShoppingList(sd, calculateDough(sd), {}).some((i) => i.key === 'starter')).toBe(true);
   });
 });
+
+describe('topping catalogue', () => {
+  it('has unique ids, every category filled, complete entries', async () => {
+    const { PIZZA_TOPPINGS, TOPPING_CATEGORIES } = await import('../../data/toppings');
+    const ids = PIZZA_TOPPINGS.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const c of TOPPING_CATEGORIES) {
+      expect(PIZZA_TOPPINGS.filter((t) => t.category === c.id).length).toBeGreaterThanOrEqual(3);
+    }
+    for (const t of PIZZA_TOPPINGS) {
+      expect(t.ingredients.length).toBeGreaterThan(0);
+      expect(t.howTo.length).toBeGreaterThan(20);
+      t.ingredients.forEach((i) => expect(i.amount).toBeGreaterThan(0));
+    }
+    // Award pizzas carry their story
+    PIZZA_TOPPINGS.filter((t) => t.category === 'preis').forEach((t) => expect(t.story).toBeTruthy());
+  });
+
+  it('builds a sensible list for every single topping', async () => {
+    const { PIZZA_TOPPINGS } = await import('../../data/toppings');
+    const calc = calculateDough(neoRecipe());
+    for (const t of PIZZA_TOPPINGS) {
+      const items = buildShoppingList(neoRecipe(), calc, { [t.id]: 3 });
+      items.forEach((i) => {
+        expect(i.amount).not.toMatch(/NaN|undefined|^0 /);
+      });
+    }
+  });
+
+  it('rounds pieces up and mixes randomly but completely', async () => {
+    const { randomToppingMix } = await import('../shopping');
+    const africana = buildShoppingList(neoRecipe(), calculateDough(neoRecipe()), { africana: 1 });
+    expect(africana.find((i) => i.key === 'top-banana')!.amount).toBe('1 Stk');
+    const mix = randomToppingMix(['a', 'b', 'c'], 4, () => 0.5);
+    expect(Object.values(mix).reduce((x, y) => x + y, 0)).toBe(4);
+    expect(Object.keys(mix).length).toBe(3);
+    expect(randomToppingMix([], 4)).toEqual({});
+  });
+});
+
+function neoRecipe() {
+  return PRESET_RECIPES.find((r) => r.id === 'neapolitan-24h')!;
+}

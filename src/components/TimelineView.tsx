@@ -42,6 +42,7 @@ import {
 import { formatDurationCompact, getRecipeEmoji, isNightTime } from '../utils/ui';
 import { Confetti } from './Confetti';
 import { PizzaProgress } from './PizzaProgress';
+import { ToppingCheatSheet } from './ToppingCheatSheet';
 
 interface TimelineViewProps {
   sessions: BakeSession[];
@@ -680,6 +681,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </div>
         )}
       </div>
+
+      <ToppingCheatSheet
+        recipeId={session.recipeId}
+        ballCount={session.ballCount}
+        defaultOpen={nextStep !== null && (nextStep.category === 'preheat' || nextStep.category === 'bake')}
+      />
 
       {/* Interactive Vertical Timeline */}
       <div className="timeline-list">

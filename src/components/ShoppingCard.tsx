@@ -1,38 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Minus, Plus, Share2, ShoppingCart } from 'lucide-react';
-import { PIZZA_TOPPINGS } from '../data/toppings';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Dices, Minus, Plus, Share2, ShoppingCart } from 'lucide-react';
+import { PIZZA_TOPPINGS, TOPPING_CATEGORIES, type PizzaTopping, type ToppingCategory } from '../data/toppings';
 import type { IngredientBreakdown, PizzaRecipe } from '../types/pizza';
 import { shareText } from '../utils/share';
 import {
   buildShoppingList,
+  loadToppingCounts,
+  randomToppingMix,
   reconcileToppingCounts,
+  saveToppingCounts,
   shoppingListToText,
   type ShoppingGroup,
 } from '../utils/shopping';
 import { isTrayRecipe } from '../utils/ui';
-
-const STORAGE_KEY = 'husopizza_toppings_v1';
-const COLLAPSED_COUNT = 4;
-
-function loadAllCounts(): Record<string, Record<string, number>> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveCounts(recipeId: string, counts: Record<string, number>): void {
-  try {
-    const all = loadAllCounts();
-    all[recipeId] = counts;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-  } catch {
-    /* storage unavailable – choice just isn't remembered */
-  }
-}
 
 interface ShoppingCardProps {
   recipe: PizzaRecipe;
@@ -46,29 +26,65 @@ const GROUP_TITLES: Record<ShoppingGroup, string> = {
   Vorrat: '🧂 Hast du bestimmt da',
 };
 
+const TOPPING_BY_ID = new Map(PIZZA_TOPPINGS.map((t) => [t.id, t]));
+
+/** Ingredient line for the detail view, e.g. "Burrata · nach dem Ofen" */
+const ToppingDetails: React.FC<{ topping: PizzaTopping }> = ({ topping }) => {
+  const before = topping.ingredients.filter((i) => !i.after);
+  const after = topping.ingredients.filter((i) => i.after);
+  return (
+    <div className="topping-details">
+      {topping.story && <p className="topping-story">{topping.story}</p>}
+      <div className="topping-ing">
+        <span className="topping-ing-label">🔥 In den Ofen</span>
+        <span>{before.map((i) => i.name).join(' · ') || 'nur Teig'}</span>
+      </div>
+      {after.length > 0 && (
+        <div className="topping-ing">
+          <span className="topping-ing-label">❄️ Nach dem Backen</span>
+          <span>{after.map((i) => i.name).join(' · ')}</span>
+        </div>
+      )}
+      <p className="topping-howto">{topping.howTo}</p>
+    </div>
+  );
+};
+
 /** Topping planner + combined shopping list for dough and toppings */
 export const ShoppingCard: React.FC<ShoppingCardProps> = ({ recipe, calc, onNotify }) => {
   const total = recipe.ballCount;
   const tray = isTrayRecipe(recipe);
   const unitLabel = tray ? (total === 1 ? 'Blech' : 'Bleche') : total === 1 ? 'Pizza' : 'Pizzen';
 
-  const [stored, setStored] = useState<Record<string, number>>(() => loadAllCounts()[recipe.id] ?? {});
-  const [showAll, setShowAll] = useState(false);
+  const [stored, setStored] = useState<Record<string, number>>(() => loadToppingCounts(recipe.id));
+  const [category, setCategory] = useState<ToppingCategory>('klassisch');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const catsRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the active category tab visible in the horizontally scrolling row
+  useEffect(() => {
+    const row = catsRef.current;
+    const active = row?.querySelector<HTMLElement>('.chip.active');
+    if (!row || !active) return;
+    row.scrollTo({ left: active.offsetLeft - row.clientWidth / 2 + active.offsetWidth / 2, behavior: 'smooth' });
+  }, [category]);
 
   // Switching recipes loads that recipe's topping choice
   useEffect(() => {
-    setStored(loadAllCounts()[recipe.id] ?? {});
+    setStored(loadToppingCounts(recipe.id));
     setChecked({});
   }, [recipe.id]);
 
   const counts = useMemo(() => reconcileToppingCounts(stored, total), [stored, total]);
   const assigned = Object.values(counts).reduce((a, b) => a + b, 0);
   const items = useMemo(() => buildShoppingList(recipe, calc, counts), [recipe, calc, counts]);
+  const chosen = PIZZA_TOPPINGS.filter((t) => counts[t.id]);
+  const inCategory = PIZZA_TOPPINGS.filter((t) => t.category === category);
 
   const update = (next: Record<string, number>) => {
     setStored(next);
-    saveCounts(recipe.id, next);
+    saveToppingCounts(recipe.id, next);
   };
 
   const increment = (id: string) => {
@@ -95,13 +111,17 @@ export const ShoppingCard: React.FC<ShoppingCardProps> = ({ recipe, calc, onNoti
     update(next);
   };
 
-  const ordered = useMemo(() => {
-    const chosen = PIZZA_TOPPINGS.filter((t) => counts[t.id]);
-    const rest = PIZZA_TOPPINGS.filter((t) => !counts[t.id]);
-    return [...chosen, ...rest];
-  }, [counts]);
-  const chosenCount = ordered.filter((t) => counts[t.id]).length;
-  const visible = showAll ? ordered : ordered.slice(0, Math.max(COLLAPSED_COUNT, chosenCount));
+  const surprise = () => {
+    const mix = randomToppingMix(
+      inCategory.map((t) => t.id),
+      total,
+    );
+    update(mix);
+    const names = Object.keys(mix)
+      .map((id) => TOPPING_BY_ID.get(id)?.name)
+      .join(', ');
+    onNotify(`🎲 Heute gibt’s: ${names}`);
+  };
 
   const handleShare = async () => {
     const result = await shareText(
@@ -126,53 +146,107 @@ export const ShoppingCard: React.FC<ShoppingCardProps> = ({ recipe, calc, onNoti
           Liste teilen
         </button>
       </div>
-      <p className="hint" style={{ margin: '0 0 14px' }}>
-        Welche {tray ? 'Bleche' : 'Pizzen'} gibt’s? {assigned} von {total} verteilt
-        {openSlots > 0 ? ` – ${openSlots} noch frei` : ''}. Belag wird passend zur Teiggröße berechnet.
+      <p className="hint" style={{ margin: '0 0 12px' }}>
+        {PIZZA_TOPPINGS.length} Sorten von klassisch bis verrückt. Mengen passen sich der Teiggröße an.
       </p>
 
-      <div className="topping-list">
-        {visible.map((t) => {
-          const n = counts[t.id] ?? 0;
+      {/* Your pizzas */}
+      <div className="my-pizzas">
+        <div className="my-pizzas-head">
+          <strong>
+            Deine {tray ? 'Bleche' : 'Pizzen'}: {assigned} von {total}
+          </strong>
+          {openSlots > 0 && <span className="tag tag-amber">{openSlots} noch frei</span>}
+        </div>
+        <div className="my-pizzas-chips">
+          {chosen.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="my-pizza-chip"
+              onClick={() => {
+                setCategory(t.category);
+                setOpenId(t.id);
+              }}
+            >
+              <span aria-hidden="true">{t.emoji}</span> {counts[t.id]}× {t.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Category tabs */}
+      <div className="chip-row topping-cats" role="tablist" ref={catsRef}>
+        {TOPPING_CATEGORIES.map((c) => {
+          const n = PIZZA_TOPPINGS.filter((t) => t.category === c.id && counts[t.id]).length;
           return (
-            <div key={t.id} className={`topping-row ${n > 0 ? 'active' : ''}`}>
-              <span className="topping-emoji" aria-hidden="true">
-                {t.emoji}
-              </span>
-              <div className="topping-text">
-                <strong>{t.name}</strong>
-                <small>{t.hint}</small>
-              </div>
-              <div className="topping-stepper">
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={category === c.id}
+              className={`chip ${category === c.id ? 'active' : ''}`}
+              onClick={() => setCategory(c.id)}
+            >
+              {c.label}
+              {n > 0 && <span className="chip-count">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="topping-list">
+        {inCategory.map((t) => {
+          const n = counts[t.id] ?? 0;
+          const open = openId === t.id;
+          return (
+            <div key={t.id} className={`topping-row ${n > 0 ? 'active' : ''} ${open ? 'open' : ''}`}>
+              <div className="topping-main">
                 <button
                   type="button"
-                  className="stepper-btn"
-                  onClick={() => decrement(t.id)}
-                  disabled={n === 0}
-                  aria-label={`${t.name} weniger`}
+                  className="topping-info"
+                  onClick={() => setOpenId(open ? null : t.id)}
+                  aria-expanded={open}
                 >
-                  <Minus size={14} />
+                  <span className="topping-emoji" aria-hidden="true">
+                    {t.emoji}
+                  </span>
+                  <span className="topping-text">
+                    <strong>{t.name}</strong>
+                    <small>{t.hint}</small>
+                  </span>
                 </button>
-                <span className="mono topping-count">{n}</span>
-                <button
-                  type="button"
-                  className="stepper-btn"
-                  onClick={() => increment(t.id)}
-                  aria-label={`${t.name} mehr`}
-                >
-                  <Plus size={14} />
-                </button>
+                <div className="topping-stepper">
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    onClick={() => decrement(t.id)}
+                    disabled={n === 0}
+                    aria-label={`${t.name} weniger`}
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="mono topping-count">{n}</span>
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    onClick={() => increment(t.id)}
+                    aria-label={`${t.name} mehr`}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
               </div>
+              {open && <ToppingDetails topping={t} />}
             </div>
           );
         })}
       </div>
-      {ordered.length > visible.length || showAll ? (
-        <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => setShowAll((v) => !v)}>
-          {showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          {showAll ? 'Weniger Sorten' : `Alle ${PIZZA_TOPPINGS.length} Sorten zeigen`}
-        </button>
-      ) : null}
+
+      <button type="button" className="btn btn-sm" style={{ marginTop: 10 }} onClick={surprise}>
+        <Dices size={15} />
+        Überrasch mich – Mix aus „{TOPPING_CATEGORIES.find((c) => c.id === category)?.label.replace(/^\S+\s/, '')}“
+      </button>
 
       <div className="shopping-list">
         {(['Teig', 'Belag', 'Vorrat'] as ShoppingGroup[]).map((group) => {
