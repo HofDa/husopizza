@@ -133,6 +133,8 @@ export interface BakeSession {
   steps: ScheduledStep[];
   /** Checked ingredient keys for Mise-en-Place checklist */
   checkedIngredients: Record<string, boolean>;
+  /** User exported the plan to the calendar or dismissed the calendar tip */
+  calendarHintDismissed?: boolean;
   createdAt: string;
   calculation: IngredientBreakdown;
   yeastType: YeastType;

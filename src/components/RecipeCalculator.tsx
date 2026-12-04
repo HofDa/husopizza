@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Share2,
   Flame,
   Info,
   Pencil,
@@ -42,6 +43,7 @@ import {
   isTrayRecipe,
 } from '../utils/ui';
 import { PhaseBar } from './PhaseBar';
+import { ShoppingCard } from './ShoppingCard';
 
 interface RecipeCalculatorProps {
   recipe: PizzaRecipe;
@@ -49,6 +51,8 @@ interface RecipeCalculatorProps {
   onDuplicateRecipe: (recipe: PizzaRecipe) => void;
   onResetRecipe: (id: string) => void;
   onStartSchedule: () => void;
+  onShareRecipe: (recipe: PizzaRecipe) => void;
+  onNotify: (message: string) => void;
 }
 
 const STEP_CATEGORIES: { value: StepCategory; label: string }[] = [
@@ -68,6 +72,8 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
   onDuplicateRecipe,
   onResetRecipe,
   onStartSchedule,
+  onShareRecipe,
+  onNotify,
 }) => {
   const [showMetaEditor, setShowMetaEditor] = useState(false);
   const [showStepsEditor, setShowStepsEditor] = useState(false);
@@ -200,6 +206,15 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
           >
             <Copy size={15} />
             Kopie
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onShareRecipe(recipe)}
+            title="Rezept als Link an Freunde schicken"
+          >
+            <Share2 size={15} />
+            Teilen
           </button>
           {isEditedPreset && (
             <button
@@ -1052,6 +1067,10 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="calc-extra">
+        <ShoppingCard recipe={recipe} calc={calc} onNotify={onNotify} />
       </div>
 
       <div className="mobile-cta">

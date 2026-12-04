@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   Clock,
-  Copy,
   Download,
   Droplets,
   Flame,
   MoreHorizontal,
   Plus,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -22,6 +22,7 @@ import {
   matchesTimeFilter,
   type TimeFilter,
 } from '../utils/ui';
+import { normalizeRecipe } from '../utils/share';
 import { PhaseBar } from './PhaseBar';
 
 interface RecipeGalleryProps {
@@ -30,11 +31,11 @@ interface RecipeGalleryProps {
   onSelectRecipe: (id: string) => void;
   onPlanRecipe: (id: string) => void;
   onCreateRecipe: () => void;
-  onDuplicateRecipe: (recipe: PizzaRecipe) => void;
   onDeleteRecipe: (id: string) => void;
   onResetPresets: () => void;
   onImportRecipes: (imported: PizzaRecipe[]) => void;
   onNotify: (message: string) => void;
+  onShareRecipe: (recipe: PizzaRecipe) => void;
 }
 
 type OvenFilter = 'all' | 'pizzaoven' | 'home';
@@ -52,11 +53,11 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
   onSelectRecipe,
   onPlanRecipe,
   onCreateRecipe,
-  onDuplicateRecipe,
   onDeleteRecipe,
   onResetPresets,
   onImportRecipes,
   onNotify,
+  onShareRecipe,
 }) => {
   const [activeTag, setActiveTag] = useState<string>('Alle');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
@@ -112,9 +113,9 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
       try {
         const parsed = JSON.parse(String(reader.result));
         if (!Array.isArray(parsed)) throw new Error('Ungültiges Format');
-        const valid = parsed.filter(
-          (r): r is PizzaRecipe => Boolean(r && typeof r.name === 'string' && Array.isArray(r.steps)),
-        );
+        const valid = parsed
+          .map((r) => normalizeRecipe(r))
+          .filter((r): r is PizzaRecipe => r !== null);
         if (valid.length === 0) throw new Error('Keine gültigen Rezepte gefunden');
         onImportRecipes(valid);
         onNotify(`📥 ${valid.length} Rezept(e) importiert`);
@@ -337,15 +338,15 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                     <SlidersHorizontal size={14} />
                     Anpassen
                   </button>
-                  <span style={{ flex: 1 }} />
+                  <div className="card-icon-actions">
                   <button
                     type="button"
                     className="btn btn-ghost btn-icon"
-                    title="Rezept duplizieren"
-                    aria-label="Rezept duplizieren"
-                    onClick={() => onDuplicateRecipe(recipe)}
+                    title="Rezept mit Freunden teilen"
+                    aria-label="Rezept teilen"
+                    onClick={() => onShareRecipe(recipe)}
                   >
-                    <Copy size={15} />
+                    <Share2 size={15} />
                   </button>
                   {!recipe.isPreset && (
                     <button
@@ -358,6 +359,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                       <Trash2 size={15} />
                     </button>
                   )}
+                  </div>
                 </div>
               </article>
             );

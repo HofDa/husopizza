@@ -360,6 +360,39 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
       {celebrate && <Confetti />}
 
+      {!allDone && !session.calendarHintDismissed && (
+        <div className="calendar-callout">
+          <div className="calendar-callout-icon" aria-hidden="true">📅</div>
+          <div className="calendar-callout-text">
+            <strong>Damit du keinen Schritt verschläfst</strong>
+            <span>
+              Bei gesperrtem Handy kann die App nicht klingeln. Trag alle {session.steps.length} Schritte mit
+              Wecker in deinen Kalender ein – dauert 5 Sekunden.
+            </span>
+          </div>
+          <div className="calendar-callout-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                downloadSessionIcs(session);
+                onUpdateSession({ ...session, calendarHintDismissed: true });
+              }}
+            >
+              <CalendarPlus size={15} />
+              In den Kalender
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => onUpdateSession({ ...session, calendarHintDismissed: true })}
+            >
+              Brauch ich nicht
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Hero Live Countdown Card */}
       <div className={`hero-timer-card ${allDone ? 'completed' : ''}`}>
         <div className="flex-between" style={{ marginBottom: 8 }}>

@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Download,
   Moon,
+  Share,
+  Sparkles,
   Sun,
   UtensilsCrossed,
   X,
@@ -13,6 +15,7 @@ import {
 import { RecipeCalculator } from './components/RecipeCalculator';
 import { RecipeGallery } from './components/RecipeGallery';
 import { ScheduleModal } from './components/ScheduleModal';
+import { SharedRecipeModal } from './components/SharedRecipeModal';
 import { TimelineView } from './components/TimelineView';
 import { PRESET_RECIPES } from './data/presets';
 import type { BakeSession, PizzaRecipe, ScheduleMode } from './types/pizza';
@@ -32,6 +35,31 @@ import {
   saveSoundEnabled,
 } from './utils/storage';
 import { createBakeSession, formatTimeShort } from './utils/timeline';
+import { applyUpdate, isIos, isStandalone, onUpdateAvailable } from './utils/pwa';
+import {
+  decodeSharedRecipe,
+  getSharePayloadFromHash,
+  recipeFingerprint,
+  shareRecipe,
+} from './utils/share';
+
+const IOS_HINT_KEY = 'husopizza_ios_hint_dismissed_v1';
+
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string): void {
+  try {
+    localStorage.setItem(key, '1');
+  } catch {
+    /* storage unavailable – hint simply shows again next time */
+  }
+}
 
 type Tab = 'recipes' | 'calculator' | 'timeline';
 
@@ -88,6 +116,10 @@ export const App: React.FC = () => {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const [updateReady, setUpdateReady] = useState(false);
+  const [incomingRecipe, setIncomingRecipe] = useState<PizzaRecipe | null>(null);
+  const iosNeedsInstall = useMemo(() => isIos() && !isStandalone(), []);
+  const [showIosHint, setShowIosHint] = useState(() => iosNeedsInstall && !readFlag(IOS_HINT_KEY));
 
   const showToast = useCallback((message: string, actionLabel?: string, onAction?: () => void) => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -107,6 +139,25 @@ export const App: React.FC = () => {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  // New app version downloaded in the background → offer a one-tap update
+  useEffect(() => onUpdateAvailable(() => setUpdateReady(true)), []);
+
+  // Opened via a shared-recipe link (#rezept=…)
+  useEffect(() => {
+    const check = async () => {
+      const payload = getSharePayloadFromHash(window.location.hash);
+      if (!payload) return;
+      window.history.replaceState(null, '', TAB_HASH.recipes);
+      setTab('recipes');
+      const recipe = await decodeSharedRecipe(payload);
+      if (recipe) setIncomingRecipe(recipe);
+      else showToast('😕 Dieser Rezept-Link ist leider unvollständig oder kaputt.');
+    };
+    void check();
+    window.addEventListener('hashchange', check);
+    return () => window.removeEventListener('hashchange', check);
+  }, [showToast]);
 
   // Dark / light theme
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -358,6 +409,44 @@ export const App: React.FC = () => {
     showToast('↩️ Standard-Rezepte zurückgesetzt');
   };
 
+  const incomingMatch = useMemo(() => {
+    if (!incomingRecipe) return null;
+    const fp = recipeFingerprint(incomingRecipe);
+    return recipes.find((r) => recipeFingerprint(r) === fp) ?? null;
+  }, [incomingRecipe, recipes]);
+
+  const handleAcceptSharedRecipe = () => {
+    if (!incomingRecipe) return;
+    if (incomingMatch) {
+      setSelectedRecipeId(incomingMatch.id);
+      showToast(`📖 „${incomingMatch.name}“ geöffnet`);
+    } else {
+      const stamp = Date.now();
+      const added: PizzaRecipe = {
+        ...incomingRecipe,
+        id: `shared-${stamp}`,
+        isPreset: false,
+        steps: incomingRecipe.steps.map((s, i) => ({ ...s, id: `shared-${stamp}-${i}` })),
+      };
+      setRecipes((prev) => [added, ...prev]);
+      setSelectedRecipeId(added.id);
+      showToast(`🎁 „${added.name}“ ist jetzt in deinen Rezepten`);
+    }
+    setIncomingRecipe(null);
+    changeTab('calculator');
+  };
+
+  const handleShareRecipe = async (recipe: PizzaRecipe) => {
+    const result = await shareRecipe(recipe);
+    if (result === 'copied') showToast('🔗 Link kopiert – schick ihn deinen Freunden!');
+    else if (result === 'failed') showToast('Teilen hat leider nicht geklappt.');
+  };
+
+  const dismissIosHint = () => {
+    setShowIosHint(false);
+    writeFlag(IOS_HINT_KEY);
+  };
+
   const handleImportRecipes = (imported: PizzaRecipe[]) => {
     setRecipes((prev) => {
       const existingIds = new Set(prev.map((r) => r.id));
@@ -473,6 +562,12 @@ export const App: React.FC = () => {
           </nav>
 
           <div className="topbar-actions">
+            {iosNeedsInstall && !showIosHint && (
+              <button type="button" className="btn btn-sm btn-soft" onClick={() => setShowIosHint(true)}>
+                <Download size={14} />
+                <span className="install-label">App installieren</span>
+              </button>
+            )}
             {installPrompt && (
               <button type="button" className="btn btn-sm btn-soft" onClick={handleInstallPwa}>
                 <Download size={14} />
@@ -493,6 +588,25 @@ export const App: React.FC = () => {
 
       {/* Main Content */}
       <main className="main-content">
+        {showIosHint && (
+          <div className="ios-hint" role="note">
+            <span className="ios-hint-emoji" aria-hidden="true">📲</span>
+            <div>
+              <strong>Hol dir HusoPizza auf den Home-Bildschirm</strong>
+              <ol>
+                <li>
+                  Unten in Safari auf <Share size={14} className="inline-icon" aria-label="Teilen" /> tippen
+                </li>
+                <li>„Zum Home-Bildschirm“ wählen</li>
+              </ol>
+              <small>Nur als App kann HusoPizza dich auf dem iPhone an Teig-Schritte erinnern.</small>
+            </div>
+            <button type="button" className="btn btn-ghost btn-icon" onClick={dismissIosHint} aria-label="Hinweis schließen">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         {/* Prominent In-App Reminder Banner */}
         {activeAlarm && (
           <div className="alarm-banner" role="alert">
@@ -558,10 +672,10 @@ export const App: React.FC = () => {
             onPlanRecipe={handlePlanRecipe}
             onNotify={(m) => showToast(m)}
             onCreateRecipe={handleCreateRecipe}
-            onDuplicateRecipe={handleDuplicateRecipe}
             onDeleteRecipe={handleDeleteRecipe}
             onResetPresets={handleResetPresets}
             onImportRecipes={handleImportRecipes}
+            onShareRecipe={handleShareRecipe}
           />
         )}
 
@@ -572,6 +686,8 @@ export const App: React.FC = () => {
             onDuplicateRecipe={handleDuplicateRecipe}
             onResetRecipe={handleResetRecipe}
             onStartSchedule={() => setShowScheduleModal(true)}
+            onShareRecipe={handleShareRecipe}
+            onNotify={(m) => showToast(m)}
           />
         )}
 
@@ -638,6 +754,33 @@ export const App: React.FC = () => {
             </button>
           )}
         </div>
+      )}
+
+      {updateReady && (
+        <div className="update-bar" role="status">
+          <Sparkles size={16} />
+          <span>Neue Version da</span>
+          <button type="button" className="toast-action" onClick={applyUpdate}>
+            Aktualisieren
+          </button>
+          <button
+            type="button"
+            className="update-bar-close"
+            onClick={() => setUpdateReady(false)}
+            aria-label="Später"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {incomingRecipe && (
+        <SharedRecipeModal
+          recipe={incomingRecipe}
+          alreadyExists={Boolean(incomingMatch)}
+          onAccept={handleAcceptSharedRecipe}
+          onClose={() => setIncomingRecipe(null)}
+        />
       )}
 
       {/* Schedule Launch Modal */}
