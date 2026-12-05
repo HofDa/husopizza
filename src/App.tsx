@@ -35,6 +35,13 @@ import {
   saveSoundEnabled,
 } from './utils/storage';
 import { createBakeSession, formatTimeShort } from './utils/timeline';
+import {
+  getPushAvailability,
+  reminderNotification,
+  scheduleTestPush,
+  syncPushReminders,
+  type PushStatus,
+} from './utils/push';
 import { applyUpdate, isIos, isStandalone, onUpdateAvailable } from './utils/pwa';
 import {
   decodeSharedRecipe,
@@ -250,14 +257,57 @@ export const App: React.FC = () => {
       triggerVibration();
 
       triggered.forEach((alarm) => {
-        sendBrowserNotification(
-          `🍕 ${alarm.recipeName}: ${alarm.stepTitle}`,
-          `Geplant für ${formatTimeShort(alarm.scheduledAt)} Uhr — Zeit für den nächsten Schritt!`,
-          `husopizza-${alarm.sessionId}-${alarm.stepIndex}`,
+        const n = reminderNotification(
+          alarm.sessionId,
+          alarm.stepIndex,
+          alarm.recipeName,
+          alarm.stepTitle,
+          alarm.scheduledAt,
         );
+        sendBrowserNotification(n.title, n.body, n.tag);
       });
     }
   }, [nowMs, sessions, soundEnabled]);
+
+  // Server push: keep the worker's copy of upcoming reminders in sync, so they arrive
+  // even when the phone is locked or the app is closed
+  const [pushStatus, setPushStatus] = useState<PushStatus>(() => getPushAvailability());
+  const [pushNonce, setPushNonce] = useState(0);
+  const sessionsRef = useRef(sessions);
+  sessionsRef.current = sessions;
+
+  useEffect(() => {
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      syncPushReminders(sessionsRef.current).then((status) => {
+        if (!cancelled) setPushStatus(status);
+      });
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [sessions, pushNonce]);
+
+  // Retry after network errors and re-check when the app comes back to the foreground
+  useEffect(() => {
+    const kick = () => {
+      if (document.visibilityState === 'visible') setPushNonce((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', kick);
+    window.addEventListener('online', kick);
+    const retry = pushStatus === 'error' ? window.setInterval(kick, 60_000) : undefined;
+    return () => {
+      document.removeEventListener('visibilitychange', kick);
+      window.removeEventListener('online', kick);
+      if (retry) window.clearInterval(retry);
+    };
+  }, [pushStatus]);
+
+  const handleTestPush = useCallback((recipeName: string) => {
+    scheduleTestPush(15_000, recipeName);
+    setPushNonce((n) => n + 1);
+  }, []);
 
   // Wake Lock management
   const acquireWakeLock = useCallback(async () => {
@@ -705,6 +755,9 @@ export const App: React.FC = () => {
             onToggleSound={() => setSoundEnabled((s) => !s)}
             onToggleWakeLock={toggleWakeLock}
             onGoToRecipes={() => changeTab('recipes')}
+            pushStatus={pushStatus}
+            onPushPermissionChanged={() => setPushNonce((n) => n + 1)}
+            onTestPush={handleTestPush}
           />
         )}
       </main>

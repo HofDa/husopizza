@@ -63,7 +63,8 @@ export const SIZE_PRESETS = [
   { label: 'XL', weight: 320 },
 ] as const;
 
-export function isTrayRecipe(recipe: Pick<PizzaRecipe, 'ballWeightG'>): boolean {
+export function isTrayRecipe(recipe: Pick<PizzaRecipe, 'ballWeightG' | 'styleTag' | 'targetFlourG'>): boolean {
+  if (recipe.targetFlourG !== undefined) return ['Blechpizza', 'Pan Pizza'].includes(recipe.styleTag);
   return recipe.ballWeightG >= 450;
 }
 

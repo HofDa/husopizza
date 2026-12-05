@@ -123,7 +123,6 @@ export function estimateFreshYeastPct(
  * and accurate Sourdough (100% hydration) accounting.
  */
 export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
-  const totalDoughWeightG = Math.max(50, recipe.ballCount * recipe.ballWeightG);
   const { rtHours, ctHours, totalMinutes } = computeFermentationHours(recipe);
 
   // Determine effective yeast percentage in the selected yeastType's unit
@@ -166,7 +165,8 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     recipe.sugarPct +
     commercialYeastPct;
 
-  const totalFlourG = (totalDoughWeightG * 100) / totalPct;
+  const totalFlourG = recipe.targetFlourG ?? (Math.max(50, recipe.ballCount * recipe.ballWeightG) * 100) / totalPct;
+  const totalDoughWeightG = totalFlourG * totalPct / 100;
   const totalWaterG = totalFlourG * (recipe.hydrationPct / 100);
   const saltG = totalFlourG * (recipe.saltPct / 100);
   const oilG = totalFlourG * (recipe.oilPct / 100);
@@ -256,4 +256,10 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     totalCtHours: roundGrams(ctHours, 1),
     totalDurationMinutes: totalMinutes,
   };
+}
+
+export function syncPortionWeight(recipe: PizzaRecipe): PizzaRecipe {
+  if (recipe.targetFlourG === undefined) return recipe;
+  const dough = calculateDough(recipe);
+  return { ...recipe, ballWeightG: roundGrams(dough.totalDoughWeightG / recipe.ballCount, 1) };
 }

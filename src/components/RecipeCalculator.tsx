@@ -28,6 +28,7 @@ import type {
 } from '../types/pizza';
 import {
   calculateDough,
+  syncPortionWeight,
   formatWeight,
   formatYeastWeight,
   getYeastLabel,
@@ -84,11 +85,11 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
   const calc = useMemo(() => calculateDough(recipe), [recipe]);
 
   const patch = (partial: Partial<PizzaRecipe>) => {
-    onUpdateRecipe({
+    onUpdateRecipe(syncPortionWeight({
       ...recipe,
       ...partial,
       updatedAt: new Date().toISOString(),
-    });
+    }));
   };
 
   const handlePrefermentChange = (type: PrefermentType) => {
@@ -306,6 +307,27 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
           {/* Menge & Größe */}
           <div className="card">
             <h2 className="card-title">{tray ? 'Wie viele Bleche?' : 'Wie viele Pizzen?'}</h2>
+            <label className="field">
+              <span className="field-label">Menge berechnen nach</span>
+              <select className="input" value={recipe.targetFlourG === undefined ? 'weight' : 'flour'}
+                onChange={(e) => patch(e.target.value === 'flour'
+                  ? { targetFlourG: Math.max(1, Math.round(calc.totalFlourG)) }
+                  : { targetFlourG: undefined, ballWeightG: Math.min(tray ? 1500 : 450, Math.max(tray ? 450 : 150, Math.round(recipe.ballWeightG / 5) * 5)) })}>
+                <option value="weight">Gewicht pro Teigling</option>
+                <option value="flour">Gesamtmehl und Anzahl</option>
+              </select>
+            </label>
+            {recipe.targetFlourG !== undefined && (
+              <label className="field">
+                <span className="field-label">Gesamtmehl in Gramm (inkl. Vorteig und Sauerteig)</span>
+                <input key={recipe.id} type="number" className="input mono" min={1} max={100000} step={1}
+                  defaultValue={recipe.targetFlourG}
+                  onChange={(e) => {
+                    if (e.currentTarget.validity.valid && e.currentTarget.valueAsNumber > 0) patch({ targetFlourG: e.currentTarget.valueAsNumber });
+                  }}
+                  onBlur={(e) => { e.currentTarget.value = String(recipe.targetFlourG); }} />
+              </label>
+            )}
             <div className="pizza-count">
               <button
                 type="button"
@@ -343,7 +365,7 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                   {recipe.ballWeightG} g{tray ? '' : ` · ≈ ${estimateDiameterCm(recipe.ballWeightG)} cm`}
                 </span>
               </span>
-              {!tray && (
+              {recipe.targetFlourG === undefined && !tray && (
                 <div className="size-chips">
                   {SIZE_PRESETS.map((sz) => (
                     <button
@@ -364,7 +386,7 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                   ))}
                 </div>
               )}
-              <input
+              {recipe.targetFlourG === undefined && <input
                 type="range"
                 min={tray ? 450 : 150}
                 max={tray ? 1500 : 450}
@@ -372,7 +394,7 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                 value={recipe.ballWeightG}
                 onChange={(e) => patch({ ballWeightG: Number(e.target.value) })}
                 aria-label="Gewicht pro Ballen"
-              />
+              />}
             </div>
           </div>
 

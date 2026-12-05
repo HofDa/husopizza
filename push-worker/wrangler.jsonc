@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "husopizza-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "PUSH_PLANS", "class_name": "PushPlan" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PushPlan"] }],
+  "vars": {
+    // Public half of the VAPID key pair (the private half is a secret: `wrangler secret put VAPID_PRIVATE_KEY`)
+    "VAPID_PUBLIC_KEY": "BOz1gRCJFwU7UHIBVxpLO2AEIvZav6fkBgwqlX1txykj0uSSK-tp3lsOXPwaGxBs1k-yqevosCsRVu2rciBzPkE",
+    "VAPID_SUBJECT": "https://hofda.github.io/husopizza/",
+    "ALLOWED_ORIGINS": "https://hofda.github.io"
+  }
+}

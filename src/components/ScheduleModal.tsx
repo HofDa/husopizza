@@ -143,7 +143,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ recipe, onClose, o
               </div>
             )}
             <label className="field-label" htmlFor="target-bake-time">
-              <span>Erste Pizza in den Ofen um …</span>
+              <span>Erste Pizza fertig um …</span>
             </label>
             <input
               id="target-bake-time"
@@ -182,7 +182,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ recipe, onClose, o
             <div style={{ textAlign: 'right' }}>
               <span className="plan-summary-label">Pizza! 🍕</span>
               <strong className="mono" style={{ color: 'var(--primary)' }}>
-                {lastStep ? formatDayAndTime(lastStep.scheduledAt) : '—'}
+                {lastStep ? formatDayAndTime(new Date(Date.parse(lastStep.scheduledAt) + lastStep.durationMinutes * 60_000)) : '—'}
               </strong>
             </div>
           </div>

@@ -13,10 +13,10 @@ describe('preset recipes', () => {
     describe(recipe.name, () => {
       const calc = calculateDough(recipe);
 
-      it('ends with a single bake step of duration 0, preceded by preheat', () => {
+      it('ends with a single bake step with time for baking, preceded by preheat', () => {
         const last = recipe.steps[recipe.steps.length - 1];
         expect(last.category).toBe('bake');
-        expect(last.durationMinutes).toBe(0);
+        expect(last.durationMinutes).toBeGreaterThan(0);
         expect(recipe.steps[recipe.steps.length - 2].category).toBe('preheat');
         expect(recipe.steps.filter((s) => s.category === 'bake')).toHaveLength(1);
         expect(new Set(recipe.steps.map((s) => s.id)).size).toBe(recipe.steps.length);
@@ -42,6 +42,14 @@ describe('preset recipes', () => {
           calc.mainDough.kefirG +
           calc.mainDough.prefermentG;
         expect(Math.abs(sum - calc.totalDoughWeightG)).toBeLessThan(2);
+      });
+
+      it('holds total flour fixed as portions and hydration change', () => {
+        for (const ballCount of [2, 6]) {
+          const scaled = calculateDough({ ...recipe, ballCount, targetFlourG: 500, hydrationPct: 70 });
+          expect(scaled.totalFlourG).toBe(500);
+          expect(scaled.totalWaterG).toBe(350);
+        }
       });
 
       it('uses a plausible amount of leavening', () => {

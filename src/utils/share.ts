@@ -1,3 +1,4 @@
+import { syncPortionWeight } from './doughMath';
 import type { PizzaRecipe, StepCategory, TimelineStepTemplate, YeastType } from '../types/pizza';
 
 /** Hash prefix of a shared-recipe link: https://…/husopizza/#rezept=<payload> */
@@ -105,7 +106,8 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
   const prefType = pref.type === 'poolish' || pref.type === 'biga' ? pref.type : 'none';
   const now = new Date().toISOString();
 
-  return {
+  return syncPortionWeight({
+    targetFlourG: typeof r.targetFlourG === "number" && Number.isFinite(r.targetFlourG) && r.targetFlourG > 0 ? Math.min(100000, r.targetFlourG) : undefined,
     id: str(r.id, `shared-${Date.now()}`, 80),
     name: str(r.name, 'Geteiltes Rezept', 120),
     subtitle: str(r.subtitle, '', 200),
@@ -136,7 +138,7 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
     notes: typeof r.notes === 'string' ? r.notes.slice(0, 2000) : undefined,
     createdAt: now,
     updatedAt: now,
-  };
+  });
 }
 
 /** Content fingerprint that ignores ids, timestamps and preset flags */

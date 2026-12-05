@@ -36,6 +36,7 @@ export interface PizzaRecipe {
   ovenTempC: number;
   ballCount: number;
   ballWeightG: number;
+  targetFlourG?: number;
   /** Baker's percentages relative to 100% total flour */
   hydrationPct: number;
   saltPct: number;

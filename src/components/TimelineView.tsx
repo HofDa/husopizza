@@ -20,6 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { BakeSession, StepCategory } from '../types/pizza';
+import type { PushStatus } from '../utils/push';
 import { formatWeight, formatYeastWeight, getYeastLabel } from '../utils/doughMath';
 import { downloadSessionIcs } from '../utils/icsExport';
 import {
@@ -57,6 +58,10 @@ interface TimelineViewProps {
   onToggleSound: () => void;
   onToggleWakeLock: () => void;
   onGoToRecipes: () => void;
+  /** Server push state for this device (reminders with locked phone / closed app) */
+  pushStatus: PushStatus;
+  onPushPermissionChanged: () => void;
+  onTestPush: (recipeName: string) => void;
 }
 
 function getCategoryIcon(category: StepCategory) {
@@ -88,6 +93,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onToggleSound,
   onToggleWakeLock,
   onGoToRecipes,
+  pushStatus,
+  onPushPermissionChanged,
+  onTestPush,
 }) => {
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>(() => getNotificationStatus());
   const [showIngredients, setShowIngredients] = useState<boolean | null>(null);
@@ -150,6 +158,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const handleRequestNotifications = async () => {
     const status = await requestNotificationPermission();
     setNotifStatus(status);
+    onPushPermissionChanged();
     if (status === 'granted') {
       await sendBrowserNotification(
         '🍕 HusoPizza Erinnerungen aktiv!',
@@ -168,6 +177,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         nextStep ? `Nächster Schritt: ${nextStep.title}` : 'Alles bereit zum Backen!',
         `husopizza-test-${Date.now()}`,
       );
+      if (pushStatus === 'active') {
+        onTestPush(session.recipeName);
+        setTestFeedback('Test-Alarm ausgelöst. Sperr jetzt dein Handy – in 15 Sek. kommt ein Test-Push vom Server.');
+        setTimeout(() => setTestFeedback(null), 15_000);
+        return;
+      }
       setTestFeedback('Test-Alarm & Ton ausgelöst.');
     } else {
       setTestFeedback('Ton ausgelöst (Browser-Benachrichtigungen noch nicht aktiviert).');
@@ -361,7 +376,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
       {celebrate && <Confetti />}
 
-      {!allDone && !session.calendarHintDismissed && (
+      {!allDone && !session.calendarHintDismissed && pushStatus !== 'active' && pushStatus !== 'pending' && (
         <div className="calendar-callout">
           <div className="calendar-callout-icon" aria-hidden="true">📅</div>
           <div className="calendar-callout-text">
@@ -535,7 +550,13 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               Erinnerungen & Kalender-Sync
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              {notifStatus === 'granted'
+              {notifStatus === 'granted' && pushStatus === 'active'
+                ? '✅ Push-Erinnerungen aktiv – sie kommen auch bei gesperrtem Handy oder geschlossener App.'
+                : notifStatus === 'granted' && pushStatus === 'pending'
+                ? '⏳ Push-Erinnerungen werden eingerichtet …'
+                : notifStatus === 'granted' && pushStatus === 'error'
+                ? '⚠️ Push-Dienst gerade nicht erreichbar (offline?). Bis dahin klingelt es nur bei offener App – wird automatisch erneut versucht.'
+                : notifStatus === 'granted'
                 ? '✅ Benachrichtigungen sind aktiv – solange HusoPizza offen ist (auch im Hintergrund-Tab).'
                 : notifStatus === 'denied'
                   ? '🚫 Benachrichtigungen sind im Browser blockiert. Du bekommst Ton & Banner in der App – oder nutze den Kalender.'
@@ -544,9 +565,22 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       ? 'ℹ️ Dieser Browser kann keine Benachrichtigungen. Auf dem iPhone: erst „Zum Home-Bildschirm“ hinzufügen.'
                       : 'ℹ️ Benachrichtigungen gehen nur über HTTPS oder localhost. Ton & Banner in der App funktionieren trotzdem.'
                     : 'Aktiviere Benachrichtigungen, damit du keinen Schritt verpasst.'}
-              <br />
-              <strong>Handy gesperrt oder App geschlossen?</strong> Dann kann der Browser nicht wecken – speichere
-              die Schritte als <strong>Kalender-Termine mit Alarm</strong>, die klingeln garantiert.
+              {pushStatus === 'ios-install' ? (
+                <>
+                  <br />
+                  <strong>Erinnerungen bei gesperrtem iPhone?</strong> Installiere HusoPizza über Teilen →
+                  „Zum Home-Bildschirm“ und öffne es von dort – dann gehen Push-Erinnerungen.
+                </>
+              ) : pushStatus !== 'active' && pushStatus !== 'pending' ? (
+                <>
+                  <br />
+                  <strong>Handy gesperrt oder App geschlossen?</strong>{' '}
+                  {notifStatus === 'default'
+                    ? 'Aktiviere Benachrichtigungen – dann kommen die Erinnerungen per Push, auch bei gesperrtem Handy. Oder speichere'
+                    : 'Speichere'}{' '}
+                  die Schritte als <strong>Kalender-Termine mit Alarm</strong>, die klingeln garantiert.
+                </>
+              ) : null}
             </div>
           </div>
 

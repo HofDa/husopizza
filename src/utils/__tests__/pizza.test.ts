@@ -64,13 +64,14 @@ describe('doughMath', () => {
 });
 
 describe('timeline & ICS', () => {
-  it('schedules backwards from target bake time accurately', () => {
+  it('finishes baking at the selected meal time', () => {
     const neo = PRESET_RECIPES[0];
     const totalMin = getTotalDurationMinutes(neo.steps);
     const target = new Date('2026-12-05T19:00:00.000Z');
     const scheduled = buildScheduledSteps(neo, 'target_end', target);
 
-    expect(scheduled[scheduled.length - 1].scheduledAt).toBe(target.toISOString());
+    const bake = scheduled[scheduled.length - 1];
+    expect(Date.parse(bake.scheduledAt) + bake.durationMinutes * 60_000).toBe(target.getTime());
     const expectedStart = new Date(target.getTime() - totalMin * 60_000).toISOString();
     expect(scheduled[0].scheduledAt).toBe(expectedStart);
   });

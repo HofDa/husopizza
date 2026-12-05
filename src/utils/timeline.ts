@@ -13,7 +13,7 @@ export function getTotalDurationMinutes(steps: { durationMinutes: number }[]): n
 
 /**
  * Generates scheduled timestamps for every step based on mode:
- * - 'target_end': anchorTime is when the final step (baking) starts; works backwards.
+ * - 'target_end': anchorTime is when the final step ends; works backwards.
  * - 'start_now' / 'custom_start': anchorTime is when step 0 starts; works forwards.
  */
 export function buildScheduledSteps(
