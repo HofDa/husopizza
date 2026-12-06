@@ -70,6 +70,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
   const [ovenFilter, setOvenFilter] = useState<OvenFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -201,79 +202,98 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
         </div>
       </div>
 
-      <div className="filter-panel">
-        <div className="search-input-wrap" style={{ marginBottom: 4 }}>
-          <Search size={15} className="search-icon" />
-          <input
-            type="search"
-            className="input search-input"
-            placeholder="Rezept suchen (z. B. Biga, 72h, Kefir, Pinsa, Sauerteig)…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
+      <div className="filter-panel compact-filter-panel">
+        <div className="filter-toolbar">
+          <div className="search-input-wrap" style={{ flex: 1 }}>
+            <Search size={15} className="search-icon" />
+            <input
+              type="search"
+              className="input search-input"
+              placeholder="Rezept suchen (z. B. Biga, 72h, Pinsa)…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Suche leeren"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${showMoreFilters || ovenFilter !== 'all' || activeTag !== 'Alle' ? 'btn-soft' : ''}`}
+            onClick={() => setShowMoreFilters((v) => !v)}
+            aria-expanded={showMoreFilters}
+          >
+            <SlidersHorizontal size={14} />
+            Filter
+            {(ovenFilter !== 'all' ? 1 : 0) + (activeTag !== 'Alle' ? 1 : 0) > 0 && (
+              <span className="badge-dot" style={{ marginLeft: 2 }}>
+                {(ovenFilter !== 'all' ? 1 : 0) + (activeTag !== 'Alle' ? 1 : 0)}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="chip-row" style={{ marginBottom: 0 }}>
+          {TIME_FILTERS.map((f) => (
             <button
+              key={f.value}
               type="button"
-              className="search-clear"
-              onClick={() => setSearchQuery('')}
-              aria-label="Suche leeren"
+              className={`chip chip-sm ${timeFilter === f.value ? 'active' : ''}`}
+              onClick={() => setTimeFilter(f.value)}
+              title={f.hint}
             >
-              <X size={14} />
+              {f.label}
             </button>
-          )}
+          ))}
         </div>
-        <div className="filter-row">
-          <span className="filter-label">Zeit</span>
-          <div className="chip-row">
-            {TIME_FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                className={`chip ${timeFilter === f.value ? 'active' : ''}`}
-                onClick={() => setTimeFilter(f.value)}
-                title={f.hint}
-              >
-                {f.label}
-              </button>
-            ))}
+
+        {showMoreFilters && (
+          <div className="filter-drawer">
+            <div className="filter-row">
+              <span className="filter-label">Ofen</span>
+              <div className="chip-row">
+                {(
+                  [
+                    ['all', 'Egal'],
+                    ['pizzaoven', '🔥 Pizzaofen'],
+                    ['home', '🏠 Backofen'],
+                  ] as [OvenFilter, string][]
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`chip chip-sm ${ovenFilter === value ? 'active' : ''}`}
+                    onClick={() => setOvenFilter(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="filter-row">
+              <span className="filter-label">Stil</span>
+              <div className="chip-row">
+                {tags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`chip chip-sm ${activeTag === tag ? 'active' : ''}`}
+                    onClick={() => setActiveTag(tag)}
+                  >
+                    {tag === 'Alle' ? 'Alle' : `${getRecipeEmoji({ styleTag: tag })} ${tag}`}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="filter-row">
-          <span className="filter-label">Ofen</span>
-          <div className="chip-row">
-            {(
-              [
-                ['all', 'Egal'],
-                ['pizzaoven', '🔥 Pizzaofen'],
-                ['home', '🏠 Backofen'],
-              ] as [OvenFilter, string][]
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`chip ${ovenFilter === value ? 'active' : ''}`}
-                onClick={() => setOvenFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="filter-row">
-          <span className="filter-label">Stil</span>
-          <div className="chip-row">
-            {tags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className={`chip ${activeTag === tag ? 'active' : ''}`}
-                onClick={() => setActiveTag(tag)}
-              >
-                {tag === 'Alle' ? 'Alle' : `${getRecipeEmoji({ styleTag: tag })} ${tag}`}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       {filtered.length === 0 ? (

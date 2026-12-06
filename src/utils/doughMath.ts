@@ -152,15 +152,39 @@ export function getDoughGuardrails(
     });
   }
 
-  if (recipe.flourBlend && recipe.flourBlend.pct >= 30 && recipe.hydrationPct < 65) {
+  const extraMix = getEffectiveFlourMix(recipe);
+  const totalExtraPct = extraMix.reduce((s, f) => s + f.pct, 0);
+  if (totalExtraPct >= 30 && recipe.hydrationPct < 65) {
     warnings.push({
       id: 'blend-hydration',
       level: 'info',
-      message: `Bei ${recipe.flourBlend.pct} % ${recipe.flourBlend.name} bindet das Mehl oft mehr Wasser – 2–4 % extra Hydration halten den Teig geschmeidig.`,
+      message: `Bei ${totalExtraPct} % Zweitmehl (${extraMix.map((f) => f.name).join(', ')}) bindet der Teig oft mehr Wasser – 2–4 % extra Hydration halten ihn geschmeidig.`,
     });
   }
 
   return warnings;
+}
+
+/** Returns normalized custom extra flours (supports both new flourMix array and legacy flourBlend) */
+export function getEffectiveFlourMix(recipe: PizzaRecipe): { name: string; pct: number }[] {
+  const raw =
+    recipe.flourMix && recipe.flourMix.length > 0
+      ? recipe.flourMix
+      : recipe.flourBlend && recipe.flourBlend.pct > 0
+        ? [recipe.flourBlend]
+        : [];
+  const clean: { name: string; pct: number }[] = [];
+  let usedPct = 0;
+  for (const item of raw) {
+    const name = item.name.trim();
+    const pct = Math.min(90 - usedPct, Math.max(0, Math.round(item.pct)));
+    if (name && pct > 0) {
+      clean.push({ name, pct });
+      usedPct += pct;
+    }
+    if (usedPct >= 90) break;
+  }
+  return clean;
 }
 
 /**
@@ -305,19 +329,44 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
 
   const actualTotalYeastG = prefEnabled ? prefYeastG + mainYeastG : totalYeastG;
 
-  // Optional secondary flour blend (capped to main dough flour so preferment stays pure primary flour)
-  const blendPct =
-    recipe.flourBlend && recipe.flourBlend.pct > 0 && recipe.flourBlend.name.trim()
-      ? Math.min(50, Math.max(0, recipe.flourBlend.pct))
-      : 0;
-  const secondaryFlourG =
-    blendPct > 0 ? Math.min(mainFlourG, totalFlourG * (blendPct / 100)) : 0;
+  // Optional custom multi-flour mix (additional flours subtracted from main dough primary flour)
+  const extraMix = getEffectiveFlourMix(recipe);
+  let flourParts: { name: string; pct: number; grams: number }[] | undefined;
+  let secondaryFlourG = 0;
+  let secondaryFlourName: string | undefined;
+
+  if (extraMix.length > 0 && mainFlourG > 0) {
+    const totalExtraPct = extraMix.reduce((s, f) => s + f.pct, 0);
+    const desiredExtraG = extraMix.map((f) => totalFlourG * (f.pct / 100));
+    const sumDesiredExtraG = desiredExtraG.reduce((s, g) => s + g, 0);
+    // Scale down proportionally only if preferment + sourdough left less mainFlourG than extraMix needs
+    const scale = sumDesiredExtraG > mainFlourG ? mainFlourG / sumDesiredExtraG : 1;
+    const extraParts = extraMix.map((f, idx) => ({
+      name: f.name,
+      pct: f.pct,
+      grams: roundGrams(desiredExtraG[idx] * scale, 1),
+    }));
+    const usedExtraG = extraParts.reduce((s, p) => s + p.grams, 0);
+    const primaryGrams = roundGrams(Math.max(0, mainFlourG - usedExtraG), 1);
+
+    flourParts = [
+      {
+        name: recipe.flourRecommendation,
+        pct: Math.max(0, 100 - totalExtraPct),
+        grams: primaryGrams,
+      },
+      ...extraParts,
+    ];
+    secondaryFlourG = extraParts[0].grams;
+    secondaryFlourName = extraParts[0].name;
+  }
 
   return {
     totalDoughWeightG: roundGrams(totalDoughWeightG, 0),
     totalFlourG: roundGrams(totalFlourG, 1),
-    secondaryFlourG: secondaryFlourG > 0 ? roundGrams(secondaryFlourG, 1) : undefined,
-    secondaryFlourName: secondaryFlourG > 0 ? recipe.flourBlend!.name.trim() : undefined,
+    flourParts,
+    secondaryFlourG: secondaryFlourG > 0 ? secondaryFlourG : undefined,
+    secondaryFlourName,
     totalWaterG: roundGrams(totalWaterG, 1),
     saltG: roundGrams(saltG, 1),
     oilG: roundGrams(oilG, 1),

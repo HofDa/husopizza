@@ -2566,3 +2566,65 @@ input[type='range'] {
 .bake-ctrl-sec:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.26);
 }
+
+
+/* ---------- Compact Filter Toolbar & Multi-Flour Mix ---------- */
+.compact-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.flour-mix-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.flour-mix-primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.flour-mix-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.flour-mix-row > input {
+  flex: 1;
+  min-width: 110px;
+}
+
+.flour-mix-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}

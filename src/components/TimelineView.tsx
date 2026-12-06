@@ -7,6 +7,8 @@ import {
   Check,
   CheckCircle2,
   ChefHat,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Eye,
   Flame,
@@ -114,7 +116,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [showIngredients, setShowIngredients] = useState<boolean | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [showBakeMode, setShowBakeMode] = useState(false);
-  const [showJournalOverride, setShowJournalOverride] = useState(false);
+  const [showReminderControls, setShowReminderControls] = useState(false);
   const [editingDurationIdx, setEditingDurationIdx] = useState<number | null>(null);
   const [shiftPrompt, setShiftPrompt] = useState<{
     stepIndex: number;
@@ -287,33 +289,30 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     );
   }
   ingredientChecklist.push(
-    {
-      key: 'main-flour',
-      label: calc.preferment.enabled
-        ? 'Restliches Hauptmehl'
-        : calc.secondaryFlourG
-          ? 'Hauptmehl'
-          : 'Mehl',
-      amount: formatWeight(
-        Math.max(
-          0,
-          (calc.preferment.enabled || session.yeastType === 'sourdough'
-            ? calc.mainDough.flourG
-            : calc.totalFlourG) - (calc.secondaryFlourG ?? 0),
-        ),
-      ),
-      group: 'Hauptteig',
-    },
-    ...(calc.secondaryFlourG && calc.secondaryFlourName
-      ? [
+    ...(calc.flourParts && calc.flourParts.length > 1
+      ? calc.flourParts.map((part, idx) => ({
+          key: idx === 0 ? 'main-flour' : `main-flour-extra-${idx}`,
+          label:
+            idx === 0
+              ? calc.preferment.enabled
+                ? 'Restliches Hauptmehl'
+                : 'Hauptmehl'
+              : part.name,
+          amount: formatWeight(part.grams),
+          group: 'Hauptteig',
+        }))
+      : [
           {
-            key: 'main-flour-secondary',
-            label: calc.secondaryFlourName,
-            amount: formatWeight(calc.secondaryFlourG),
+            key: 'main-flour',
+            label: calc.preferment.enabled ? 'Restliches Mehl' : 'Mehl',
+            amount: formatWeight(
+              calc.preferment.enabled || session.yeastType === 'sourdough'
+                ? calc.mainDough.flourG
+                : calc.totalFlourG,
+            ),
             group: 'Hauptteig',
           },
-        ]
-      : []),
+        ]),
     {
       key: 'main-water',
       label: calc.preferment.enabled ? 'Restliches Wasser' : 'Wasser',
@@ -599,102 +598,111 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         </div>
       )}
 
-      {/* Reminder & Calendar Controls */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="flex-between" style={{ flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 7 }}>
-              <BellRing size={17} style={{ color: 'var(--primary)' }} />
-              Erinnerungen & Kalender-Sync
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
+      {/* Compact Reminder & Calendar Strip (expands on tap) */}
+      <div className="card" style={{ marginBottom: 16, padding: '12px 16px' }}>
+        <div className="flex-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.88rem' }}>
+            <BellRing size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <strong>
               {notifStatus === 'granted' && pushStatus === 'active'
-                ? '✅ Push-Erinnerungen aktiv – sie kommen auch bei gesperrtem Handy oder geschlossener App.'
+                ? 'Push-Erinnerungen aktiv'
                 : notifStatus === 'granted' && pushStatus === 'pending'
-                ? '⏳ Push-Erinnerungen werden eingerichtet …'
-                : notifStatus === 'granted' && pushStatus === 'error'
-                ? '⚠️ Push-Dienst gerade nicht erreichbar (offline?). Bis dahin klingelt es nur bei offener App – wird automatisch erneut versucht.'
-                : notifStatus === 'granted'
-                ? '✅ Benachrichtigungen sind aktiv – solange HusoPizza offen ist (auch im Hintergrund-Tab).'
-                : notifStatus === 'denied'
-                  ? '🚫 Benachrichtigungen sind im Browser blockiert. Du bekommst Ton & Banner in der App – oder nutze den Kalender.'
-                  : notifStatus === 'unsupported'
-                    ? isNotificationContextSecure()
-                      ? 'ℹ️ Dieser Browser kann keine Benachrichtigungen. Auf dem iPhone: erst „Zum Home-Bildschirm“ hinzufügen.'
-                      : 'ℹ️ Benachrichtigungen gehen nur über HTTPS oder localhost. Ton & Banner in der App funktionieren trotzdem.'
-                    : 'Aktiviere Benachrichtigungen, damit du keinen Schritt verpasst.'}
-              {pushStatus === 'ios-install' ? (
-                <>
-                  <br />
-                  <strong>Erinnerungen bei gesperrtem iPhone?</strong> Installiere HusoPizza über Teilen →
-                  „Zum Home-Bildschirm“ und öffne es von dort – dann gehen Push-Erinnerungen.
-                </>
-              ) : pushStatus !== 'active' && pushStatus !== 'pending' ? (
-                <>
-                  <br />
-                  <strong>Handy gesperrt oder App geschlossen?</strong>{' '}
-                  {notifStatus === 'default'
-                    ? 'Aktiviere Benachrichtigungen – dann kommen die Erinnerungen per Push, auch bei gesperrtem Handy. Oder speichere'
-                    : 'Speichere'}{' '}
-                  die Schritte als <strong>Kalender-Termine mit Alarm</strong>, die klingeln garantiert.
-                </>
-              ) : null}
-            </div>
+                  ? 'Push wird eingerichtet …'
+                  : notifStatus === 'granted'
+                    ? 'App-Erinnerungen aktiv'
+                    : notifStatus === 'denied'
+                      ? 'Benachrichtigungen blockiert'
+                      : 'Erinnerungen'}
+            </strong>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-soft)' }}>
+              · {soundEnabled ? 'Ton an' : 'Stumm'}
+              {session.reminderLeadMinutes > 0 ? ` · ${session.reminderLeadMinutes} Min. vorher` : ''}
+            </span>
           </div>
 
-          <div className="flex-wrap">
+          <div className="flex-wrap" style={{ gap: 6 }}>
             {notifStatus === 'default' && (
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
                 onClick={handleRequestNotifications}
               >
-                <Bell size={15} />
-                Benachrichtigungen aktivieren
+                <Bell size={14} />
+                Aktivieren
               </button>
             )}
             <button
               type="button"
-              className="btn btn-sm btn-soft"
-              onClick={() => downloadSessionIcs(session)}
-              title="Alle Schritte mit Erinnerungs-Alarm in Apple Kalender / Google Kalender importieren"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setShowReminderControls((v) => !v)}
+              aria-expanded={showReminderControls}
             >
-              <CalendarPlus size={15} />
-              Kalender (.ics)
+              Optionen
+              {showReminderControls ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
-            <button type="button" className="btn btn-sm" onClick={handleTestReminder}>
-              <Sparkles size={14} />
-              Test-Alarm
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onToggleSound}
-              title={soundEnabled ? 'Alarmton ausschalten' : 'Alarmton einschalten'}
-            >
-              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              {soundEnabled ? 'Ton an' : 'Stumm'}
-            </button>
-            <select
-              className="select"
-              style={{ width: 'auto', padding: '6px 10px', fontSize: '0.82rem' }}
-              value={session.reminderLeadMinutes}
-              onChange={(e) =>
-                onUpdateSession({
-                  ...session,
-                  reminderLeadMinutes: Number(e.target.value),
-                })
-              }
-              title="Vorlaufzeit für Erinnerungen"
-            >
-              <option value={0}>Pünktlich</option>
-              <option value={5}>5 Min. vorher</option>
-              <option value={10}>10 Min. vorher</option>
-              <option value={15}>15 Min. vorher</option>
-              <option value={30}>30 Min. vorher</option>
-            </select>
           </div>
         </div>
+
+        {showReminderControls && (
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 10 }}>
+              {notifStatus === 'granted' && pushStatus === 'active'
+                ? '✅ Push-Erinnerungen aktiv – kommen auch bei gesperrtem Handy oder geschlossener App.'
+                : notifStatus === 'granted' && pushStatus === 'error'
+                  ? '⚠️ Push-Dienst gerade nicht erreichbar (offline?). Bis dahin klingelt es bei offener App – wird automatisch erneut versucht.'
+                  : notifStatus === 'denied'
+                    ? '🚫 Benachrichtigungen im Browser blockiert. Nutze Ton & Banner in der App oder exportiere in deinen Kalender.'
+                    : notifStatus === 'unsupported'
+                      ? isNotificationContextSecure()
+                        ? 'ℹ️ Auf dem iPhone erst über Teilen → „Zum Home-Bildschirm“ installieren, dann gehen Push-Erinnerungen.'
+                        : 'ℹ️ Benachrichtigungen gehen nur über HTTPS oder localhost.'
+                      : 'Aktiviere Benachrichtigungen für Push-Alarme oder speichere die Schritte als Kalender-Termine (.ics).'}
+            </div>
+
+            <div className="flex-wrap" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-soft"
+                onClick={() => downloadSessionIcs(session)}
+                title="Alle Schritte mit Erinnerungs-Alarm in Apple Kalender / Google Kalender importieren"
+              >
+                <CalendarPlus size={15} />
+                Kalender (.ics)
+              </button>
+              <button type="button" className="btn btn-sm" onClick={handleTestReminder}>
+                <Sparkles size={14} />
+                Test-Alarm
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onToggleSound}
+                title={soundEnabled ? 'Alarmton ausschalten' : 'Alarmton einschalten'}
+              >
+                {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                {soundEnabled ? 'Ton an' : 'Stumm'}
+              </button>
+              <select
+                className="select"
+                style={{ width: 'auto', padding: '6px 10px', fontSize: '0.82rem' }}
+                value={session.reminderLeadMinutes}
+                onChange={(e) =>
+                  onUpdateSession({
+                    ...session,
+                    reminderLeadMinutes: Number(e.target.value),
+                  })
+                }
+                title="Vorlaufzeit für Erinnerungen"
+              >
+                <option value={0}>Pünktlich</option>
+                <option value={5}>5 Min. vorher</option>
+                <option value={10}>10 Min. vorher</option>
+                <option value={15}>15 Min. vorher</option>
+                <option value={30}>30 Min. vorher</option>
+              </select>
+            </div>
+          </div>
+        )}
         {testFeedback && (
           <div style={{ marginTop: 10, fontSize: '0.82rem', color: 'var(--green)', fontWeight: 600 }}>
             {testFeedback}
@@ -774,7 +782,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         )}
       </div>
 
-      {(allDone || showJournalOverride) && (
+      {allDone && (
         <BakeJournalCard
           session={session}
           logs={bakeLogs}
@@ -784,18 +792,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           }}
           onDeleteLog={onDeleteBakeLog}
         />
-      )}
-
-      {!allDone && !showJournalOverride && (
-        <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setShowJournalOverride(true)}
-          >
-            📓 Backtagebuch öffnen
-          </button>
-        </div>
       )}
 
       <ToppingCheatSheet

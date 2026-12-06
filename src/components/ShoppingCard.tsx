@@ -128,6 +128,7 @@ export const ShoppingCard: React.FC<ShoppingCardProps> = ({
     loadShoppingChecked(recipe.id),
   );
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [showSearchBar, setShowSearchBar] = useState(false);
 
   // Custom topping draft form state
   const [draftName, setDraftName] = useState('');
@@ -311,15 +312,26 @@ export const ShoppingCard: React.FC<ShoppingCardProps> = ({
         <div className="flex-wrap" style={{ gap: 6 }}>
           <button
             type="button"
+            className={`btn btn-sm ${showSearchBar || isSearching ? 'btn-soft' : ''}`}
+            onClick={() => setShowSearchBar((v) => !v)}
+            title="Beläge durchsuchen oder filtern (Vegetarisch, Vegan, Scharf)"
+            aria-expanded={showSearchBar || isSearching}
+          >
+            <Search size={14} />
+            Suchen
+          </button>
+          <button
+            type="button"
             className={`btn btn-sm ${showCustomForm ? 'btn-soft' : ''}`}
             onClick={() => setShowCustomForm((v) => !v)}
+            title="Eigenen Belag anlegen"
           >
             <Plus size={14} />
-            Eigener Belag
+            Eigener
           </button>
           <button type="button" className="btn btn-sm btn-soft" onClick={handleShare}>
             <Share2 size={14} />
-            Liste teilen
+            Teilen
           </button>
         </div>
       </div>
@@ -512,41 +524,44 @@ export const ShoppingCard: React.FC<ShoppingCardProps> = ({
         </div>
       </div>
 
-      {/* Search & Diet Filter */}
-      <div className="topping-search-bar">
-        <div className="search-input-wrap">
-          <Search size={15} className="search-icon" />
-          <input
-            type="search"
-            className="input search-input"
-            placeholder="Belag oder Zutat suchen (z. B. Salami, Burrata, Honig)…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="search-clear"
-              onClick={() => setSearchQuery('')}
-              aria-label="Suche leeren"
-            >
-              <X size={14} />
-            </button>
-          )}
+      {/* Search & Diet Filter (optional toggle to keep default view clean) */}
+      {(showSearchBar || isSearching) && (
+        <div className="topping-search-bar">
+          <div className="search-input-wrap">
+            <Search size={15} className="search-icon" />
+            <input
+              type="search"
+              className="input search-input"
+              placeholder="Belag oder Zutat suchen (z. B. Salami, Burrata, Honig)…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              autoFocus={showSearchBar && !isSearching}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Suche leeren"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <div className="chip-row" style={{ marginBottom: 0 }}>
+            {DIET_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`chip chip-sm ${dietFilter === f.id ? 'active' : ''}`}
+                onClick={() => setDietFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="chip-row" style={{ marginBottom: 0 }}>
-          {DIET_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className={`chip chip-sm ${dietFilter === f.id ? 'active' : ''}`}
-              onClick={() => setDietFilter(f.id)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Category tabs (hidden when filtering across all categories) */}
       {!isSearching ? (

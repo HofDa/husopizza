@@ -47,6 +47,29 @@ describe('DDT water temperature & guardrails', () => {
     const shop = buildShoppingList(blendRecipe, blendCalc, { margherita: 4 });
     expect(shop.some((i) => i.key === 'flour-secondary')).toBe(true);
   });
+
+  it('splits multi-flour custom combinations cleanly and sums to 100%', () => {
+    const neo = PRESET_RECIPES.find((r) => r.id === 'neapolitan-24h')!;
+    const multiRecipe = {
+      ...neo,
+      flourMix: [
+        { name: 'Tipo 1', pct: 20 },
+        { name: 'Semola rimacinata', pct: 10 },
+      ],
+    };
+    const calc = calculateDough(multiRecipe);
+    expect(calc.flourParts).toHaveLength(3);
+    expect(calc.flourParts![0].pct).toBe(70);
+    expect(calc.flourParts![1].pct).toBe(20);
+    expect(calc.flourParts![2].pct).toBe(10);
+    const sumG = calc.flourParts!.reduce((s, p) => s + p.grams, 0);
+    expect(Math.abs(sumG - calc.totalFlourG)).toBeLessThan(1);
+
+    const shop = buildShoppingList(multiRecipe, calc, { margherita: 4 });
+    expect(shop.some((i) => i.key === 'flour')).toBe(true);
+    expect(shop.some((i) => i.key === 'flour-secondary')).toBe(true);
+    expect(shop.some((i) => i.key === 'flour-extra-1')).toBe(true);
+  });
 });
 
 describe('toppings scaling, diet filters & custom toppings', () => {

@@ -220,22 +220,33 @@ export function buildShoppingList(
   // --- Dough ---
   const isSourdough = recipe.yeastType === 'sourdough';
   const totalFlourToBuy = isSourdough ? calc.totalFlourG - calc.totalYeastG / 2 : calc.totalFlourG;
-  const secondaryFlourG = calc.secondaryFlourG ?? 0;
-  const primaryFlourG = Math.max(0, totalFlourToBuy - secondaryFlourG);
 
-  items.push({
-    key: 'flour',
-    name: `Mehl – ${recipe.flourRecommendation}`,
-    amount: formatWeight(primaryFlourG),
-    buy: packHint('flour', primaryFlourG),
-    group: 'Teig',
-  });
-  if (secondaryFlourG > 0 && calc.secondaryFlourName) {
+  if (calc.flourParts && calc.flourParts.length > 1) {
+    const extraParts = calc.flourParts.slice(1);
+    const extraSum = extraParts.reduce((s, p) => s + p.grams, 0);
+    const primaryFlourG = Math.max(0, totalFlourToBuy - extraSum);
     items.push({
-      key: 'flour-secondary',
-      name: `Zweitmehl – ${calc.secondaryFlourName}`,
-      amount: formatWeight(secondaryFlourG),
-      buy: packHint('flour', secondaryFlourG),
+      key: 'flour',
+      name: `Mehl – ${recipe.flourRecommendation}`,
+      amount: formatWeight(primaryFlourG),
+      buy: packHint('flour', primaryFlourG),
+      group: 'Teig',
+    });
+    extraParts.forEach((part, idx) => {
+      items.push({
+        key: idx === 0 ? 'flour-secondary' : `flour-extra-${idx}`,
+        name: `Mehl-Mix – ${part.name} (${part.pct} %)`,
+        amount: formatWeight(part.grams),
+        buy: packHint('flour', part.grams),
+        group: 'Teig',
+      });
+    });
+  } else {
+    items.push({
+      key: 'flour',
+      name: `Mehl – ${recipe.flourRecommendation}`,
+      amount: formatWeight(totalFlourToBuy),
+      buy: packHint('flour', totalFlourToBuy),
       group: 'Teig',
     });
   }

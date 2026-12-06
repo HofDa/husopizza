@@ -42,8 +42,10 @@ export interface PizzaRecipe {
   description: string;
   isPreset: boolean;
   flourRecommendation: string;
-  /** Optional secondary flour mixed into the total flour */
+  /** Optional legacy single secondary flour (migrated seamlessly to flourMix) */
   flourBlend?: FlourBlend;
+  /** Optional custom multi-flour mix (additional flours; remainder up to 100% is primary flour) */
+  flourMix?: FlourBlend[];
   /** Used for desired dough temperature (DDT) water temp recommendation */
   mixingMethod?: MixingMethod;
   ovenTempC: number;
@@ -81,7 +83,9 @@ export interface PizzaRecipe {
 export interface IngredientBreakdown {
   totalDoughWeightG: number;
   totalFlourG: number;
-  /** Optional secondary flour weight (included in totalFlourG) */
+  /** Optional breakdown when custom multi-flour mix is configured (sums to main dough flour) */
+  flourParts?: { name: string; pct: number; grams: number }[];
+  /** Optional legacy single secondary flour weight */
   secondaryFlourG?: number;
   secondaryFlourName?: string;
   totalWaterG: number;

@@ -107,9 +107,21 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
   const rawBlend =
     r.flourBlend && typeof r.flourBlend === 'object' ? (r.flourBlend as Record<string, unknown>) : null;
   const flourBlend =
-    rawBlend && typeof rawBlend.name === 'string' && rawBlend.name.trim() && num(rawBlend.pct, 0, 0, 50) > 0
-      ? { name: str(rawBlend.name, '', 80).trim(), pct: Math.round(num(rawBlend.pct, 0, 0, 50)) }
+    rawBlend && typeof rawBlend.name === 'string' && rawBlend.name.trim() && num(rawBlend.pct, 0, 0, 90) > 0
+      ? { name: str(rawBlend.name, '', 80).trim(), pct: Math.round(num(rawBlend.pct, 0, 0, 90)) }
       : undefined;
+  const rawMix = Array.isArray(r.flourMix) ? r.flourMix : [];
+  const flourMixClean = rawMix
+    .slice(0, 5)
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const obj = item as Record<string, unknown>;
+      const name = str(obj.name, '', 80).trim();
+      const pct = Math.round(num(obj.pct, 0, 0, 90));
+      return name && pct > 0 ? { name, pct } : null;
+    })
+    .filter((x): x is { name: string; pct: number } => x !== null);
+  const flourMix = flourMixClean.length > 0 ? flourMixClean : undefined;
   const mixingMethod = r.mixingMethod === 'machine' ? 'machine' : r.mixingMethod === 'hand' ? 'hand' : undefined;
   const now = new Date().toISOString();
 
@@ -123,6 +135,7 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
     isPreset: false,
     flourRecommendation: str(r.flourRecommendation, 'Tipo 00', 200),
     flourBlend,
+    flourMix,
     mixingMethod,
     ovenTempC: Math.round(num(r.ovenTempC, 300, 150, 520)),
     ballCount: Math.round(num(r.ballCount, 4, 1, 50)),
