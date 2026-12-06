@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   Clock,
   Download,
   Droplets,
   Flame,
-  MoreHorizontal,
   Plus,
   RotateCcw,
   Search,
@@ -26,6 +25,7 @@ import {
   matchesTimeFilter,
   type TimeFilter,
 } from '../utils/ui';
+import { ActionMenu } from './ActionMenu';
 import { PhaseBar } from './PhaseBar';
 
 interface RecipeGalleryProps {
@@ -71,18 +71,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
   const [ovenFilter, setOvenFilter] = useState<OvenFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [menuOpen]);
 
   const tags = useMemo(() => {
     const unique = Array.from(new Set(recipes.map((r) => r.styleTag)));
@@ -128,7 +117,6 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
     };
     reader.readAsText(file);
     e.target.value = '';
-    setMenuOpen(false);
   };
 
   const resetFilters = () => {
@@ -154,29 +142,27 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
             <Plus size={16} />
             Eigenes Rezept
           </button>
-          <div className="menu-wrap" ref={menuRef}>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Weitere Aktionen"
-              aria-expanded={menuOpen}
-            >
-              <MoreHorizontal size={18} />
-            </button>
-            {menuOpen && (
-              <div className="menu" role="menu">
+          <ActionMenu label="Weitere Aktionen">
+            {(close) => (
+              <>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     onExportFullBackup();
-                    setMenuOpen(false);
+                    close();
                   }}
                 >
                   <Download size={15} /> Voll-Backup exportieren
                 </button>
-                <button type="button" role="menuitem" onClick={() => fileInputRef.current?.click()}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    close();
+                  }}
+                >
                   <Upload size={15} /> Backup / Rezepte importieren
                 </button>
                 <button
@@ -184,14 +170,14 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                   role="menuitem"
                   onClick={() => {
                     onResetPresets();
-                    setMenuOpen(false);
+                    close();
                   }}
                 >
                   <RotateCcw size={15} /> Standard-Rezepte zurücksetzen
                 </button>
-              </div>
+              </>
             )}
-          </div>
+          </ActionMenu>
           <input
             ref={fileInputRef}
             type="file"

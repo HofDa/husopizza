@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -13,7 +13,6 @@ import {
   Share2,
   Flame,
   Info,
-  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
@@ -53,6 +52,7 @@ import {
   hydrationLabel,
   isTrayRecipe,
 } from '../utils/ui';
+import { ActionMenu } from './ActionMenu';
 import { PhaseBar } from './PhaseBar';
 import { ShoppingCard } from './ShoppingCard';
 
@@ -117,19 +117,8 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
   const [showMetaEditor, setShowMetaEditor] = useState(false);
   const [showStepsEditor, setShowStepsEditor] = useState(false);
   const [showPro, setShowPro] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const isEditedPreset = recipe.isPreset && recipe.updatedAt !== recipe.createdAt;
   const tray = isTrayRecipe(recipe);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [menuOpen]);
 
   const calc = useMemo(() => calculateDough(recipe), [recipe]);
   const extraFlours = useMemo(() => getEffectiveFlourMix(recipe), [recipe]);
@@ -285,24 +274,15 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
             <Share2 size={15} />
             Teilen
           </button>
-          <div className="menu-wrap" ref={menuRef}>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Weitere Rezept-Aktionen"
-              aria-expanded={menuOpen}
-            >
-              <MoreHorizontal size={18} />
-            </button>
-            {menuOpen && (
-              <div className="menu" role="menu">
+          <ActionMenu label="Weitere Rezept-Aktionen">
+            {(close) => (
+              <>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setShowMetaEditor((v) => !v);
-                    setMenuOpen(false);
+                    close();
                   }}
                 >
                   <Pencil size={14} /> {showMetaEditor ? 'Infos schließen' : 'Name & Infos bearbeiten'}
@@ -312,7 +292,7 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                   role="menuitem"
                   onClick={() => {
                     onDuplicateRecipe(recipe);
-                    setMenuOpen(false);
+                    close();
                   }}
                 >
                   <Copy size={14} /> Als Kopie speichern
@@ -323,15 +303,15 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                     role="menuitem"
                     onClick={() => {
                       onResetRecipe(recipe.id);
-                      setMenuOpen(false);
+                      close();
                     }}
                   >
                     <RotateCcw size={14} /> Auf Original zurücksetzen
                   </button>
                 )}
-              </div>
+              </>
             )}
-          </div>
+          </ActionMenu>
           <button type="button" className="btn btn-primary desktop-only" onClick={onStartSchedule}>
             <CalendarClock size={16} />
             Backen planen
