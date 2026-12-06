@@ -2235,3 +2235,334 @@ input[type='range'] {
   content: '';
   flex: 0 0 8px;
 }
+
+
+/* ---------- Offline Pill ---------- */
+.offline-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-amber-soft);
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+  color: var(--amber);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* ---------- Search Bar & Small Chips ---------- */
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 34px !important;
+  padding-right: 32px !important;
+  font-size: 0.88rem;
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-soft);
+  padding: 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-clear:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.topping-search-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chip-sm {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+/* ---------- Custom Topping Creator ---------- */
+.custom-topping-form {
+  margin-bottom: 14px;
+}
+
+.custom-ing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.custom-ing-row > input:first-child {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+/* ---------- Water Temp (DDT) & Guardrails ---------- */
+.ddt-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
+.ddt-toggle {
+  display: inline-flex;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.ddt-toggle button {
+  border: none;
+  background: transparent;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ddt-toggle button.active {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.guardrails-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guardrail-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.guardrail-banner.warn {
+  background: var(--bg-amber-soft);
+  color: var(--amber);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+}
+
+.guardrail-banner.info {
+  background: var(--bg-blue-soft);
+  color: var(--blue);
+  border: 1px solid color-mix(in srgb, var(--blue) 25%, transparent);
+}
+
+/* ---------- Bake Journal Pills & Card ---------- */
+.recipe-log-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  background: var(--bg-amber-soft);
+  padding: 3px 8px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-last-log {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-amber-soft);
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.star-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-btn {
+  border: none;
+  background: transparent;
+  padding: 4px;
+  color: var(--border-strong);
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.star-btn:hover {
+  transform: scale(1.12);
+}
+
+.star-btn.filled {
+  color: var(--amber);
+}
+
+.journal-history {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journal-entry {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+/* ---------- Cheat Sheet Scaled Amounts ---------- */
+.cheat-per-ball {
+  margin-left: auto;
+  font-size: 0.73rem;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.cheat-amounts {
+  margin: 4px 0 !important;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+/* ---------- Bake Mode Modal ---------- */
+.bake-mode-card {
+  max-width: 560px;
+}
+
+.bake-pizza-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.bake-toppings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bake-topping-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.bake-topping-line.after {
+  color: var(--blue);
+}
+
+.bake-topping-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.bake-timer-box {
+  background: linear-gradient(135deg, #2b231e 0%, #191411 100%);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 20px 16px;
+  text-align: center;
+  transition: background 0.25s ease;
+}
+
+.bake-timer-box.running {
+  background: linear-gradient(135deg, var(--primary) 0%, #99291a 100%);
+}
+
+.bake-timer-box.done {
+  background: linear-gradient(135deg, var(--green) 0%, #274a29 100%);
+}
+
+.bake-timer-digits {
+  font-size: clamp(2.8rem, 11vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 6px 0 4px;
+}
+
+.bake-status-banner {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.bake-timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bake-ctrl-main {
+  background: #ffffff;
+  color: #1f1a17;
+  border-color: transparent;
+  padding: 12px 22px;
+  font-size: 1rem;
+  min-width: 170px;
+}
+
+.bake-ctrl-main:hover:not(:disabled) {
+  background: #f5efe7;
+}
+
+.bake-ctrl-sec {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.bake-ctrl-sec:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+}

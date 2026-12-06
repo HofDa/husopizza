@@ -104,6 +104,13 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
 
   const pref = (r.preferment && typeof r.preferment === 'object' ? r.preferment : {}) as Record<string, unknown>;
   const prefType = pref.type === 'poolish' || pref.type === 'biga' ? pref.type : 'none';
+  const rawBlend =
+    r.flourBlend && typeof r.flourBlend === 'object' ? (r.flourBlend as Record<string, unknown>) : null;
+  const flourBlend =
+    rawBlend && typeof rawBlend.name === 'string' && rawBlend.name.trim() && num(rawBlend.pct, 0, 0, 50) > 0
+      ? { name: str(rawBlend.name, '', 80).trim(), pct: Math.round(num(rawBlend.pct, 0, 0, 50)) }
+      : undefined;
+  const mixingMethod = r.mixingMethod === 'machine' ? 'machine' : r.mixingMethod === 'hand' ? 'hand' : undefined;
   const now = new Date().toISOString();
 
   return syncPortionWeight({
@@ -115,6 +122,8 @@ export function normalizeRecipe(raw: unknown): PizzaRecipe | null {
     description: str(r.description, ''),
     isPreset: false,
     flourRecommendation: str(r.flourRecommendation, 'Tipo 00', 200),
+    flourBlend,
+    mixingMethod,
     ovenTempC: Math.round(num(r.ovenTempC, 300, 150, 520)),
     ballCount: Math.round(num(r.ballCount, 4, 1, 50)),
     ballWeightG: Math.round(num(r.ballWeightG, 260, 50, 3000)),

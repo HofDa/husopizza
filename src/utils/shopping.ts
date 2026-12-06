@@ -1,8 +1,10 @@
-import { PIZZA_TOPPINGS } from '../data/toppings';
+import { PIZZA_TOPPINGS, type PizzaTopping, type ToppingIngredient } from '../data/toppings';
 import type { IngredientBreakdown, PizzaRecipe } from '../types/pizza';
 import { formatWeight } from './doughMath';
 
 export type ShoppingGroup = 'Teig' | 'Belag' | 'Vorrat';
+
+export type ToppingDietFilter = 'all' | 'vegetarisch' | 'vegan' | 'scharf' | 'ohne-tomate';
 
 export interface ShoppingItem {
   key: string;
@@ -77,11 +79,116 @@ function formatAmount(amount: number, unit: string): string {
   return `${amount} ${unit}`;
 }
 
+// ---------- Per-pizza scaled amounts & diet classification ----------
+
+export interface ScaledToppingIngredient {
+  key: string;
+  name: string;
+  amountText: string;
+  after: boolean;
+}
+
+/**
+ * Scales every ingredient of a single pizza to the recipe's dough ball weight (default 250 g reference).
+ */
+export function getPerPizzaIngredients(
+  topping: PizzaTopping,
+  ballWeightG: number,
+): { before: ScaledToppingIngredient[]; after: ScaledToppingIngredient[] } {
+  const scale = Math.max(0.4, ballWeightG / REFERENCE_BALL_G);
+  const before: ScaledToppingIngredient[] = [];
+  const after: ScaledToppingIngredient[] = [];
+
+  for (const ing of topping.ingredients) {
+    const rounded = roundAmount(ing.amount * scale, ing.unit);
+    const amountText =
+      ing.pantry && ing.unit === 'g' && rounded <= 3 ? 'etwas' : formatAmount(rounded, ing.unit);
+    const item: ScaledToppingIngredient = {
+      key: ing.key,
+      name: ing.name,
+      amountText,
+      after: Boolean(ing.after),
+    };
+    if (ing.after) after.push(item);
+    else before.push(item);
+  }
+
+  return { before, after };
+}
+
+const MEAT_OR_FISH_RE =
+  /salami|ham|prosciutto|bacon|salsiccia|mortadella|nduja|tuna|salmon|anchov|chicken|beef|kebab|doner|wurst|sausage|lard|strutto|guanciale|pancetta|pepperoni|soppressata|clams|shrimp|speck|schinken|hack|hähnchen|lachs|thunfisch|sardell|muschel|ragu|ragù|bresaola|chorizo|fleisch/i;
+
+const DAIRY_OR_ANIMAL_RE =
+  /mozzarella|bufala|provola|burrata|parmesan|pecorino|creme-fraiche|gorgonzola|cheddar|ricotta|cream|goat-cheese|fontina|taleggio|scamorza|mascarpone|butter|egg|ei|honig|honey|feta|käse|cheese|sahne|joghurt|jogurt|schmand|marshmallow|nutella|nougat|chocolate|schoko|stracciatella|brick/i;
+
+const SPICY_RE = /chili|salami-hot|piccante|nduja|hot-honey|jalapeno|peperoncino|diavola|scharf|spicy/i;
+
+const TOMATO_RE = /tomato|tomaten|crushed-tomatoes|passata|ragu|ragù/i;
+
+function ingredientText(ing: ToppingIngredient): string {
+  return `${ing.key} ${ing.name}`;
+}
+
+export function matchesToppingDiet(topping: PizzaTopping, filter: ToppingDietFilter): boolean {
+  if (filter === 'all') return true;
+  const allText = topping.ingredients.map(ingredientText);
+  const fullText = `${topping.name} ${topping.hint} ${allText.join(' ')}`;
+
+  switch (filter) {
+    case 'vegetarisch':
+      return !allText.some((t) => MEAT_OR_FISH_RE.test(t));
+    case 'vegan':
+      return !allText.some((t) => MEAT_OR_FISH_RE.test(t) || DAIRY_OR_ANIMAL_RE.test(t));
+    case 'scharf':
+      return SPICY_RE.test(fullText);
+    case 'ohne-tomate':
+      return !allText.some((t) => TOMATO_RE.test(t));
+  }
+}
+
+// ---------- Custom Toppings storage ----------
+
+const CUSTOM_TOPPINGS_KEY = 'husopizza_custom_toppings_v1';
+
+export function loadCustomToppings(): PizzaTopping[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TOPPINGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (t): t is PizzaTopping =>
+        Boolean(t && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.ingredients)),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomToppings(custom: PizzaTopping[]): void {
+  try {
+    localStorage.setItem(CUSTOM_TOPPINGS_KEY, JSON.stringify(custom));
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export function getAllToppings(customToppings: PizzaTopping[] = loadCustomToppings()): PizzaTopping[] {
+  return [...customToppings, ...PIZZA_TOPPINGS];
+}
+
+// ---------- Reconcile & Shopping List ----------
+
 /** Distributes `total` pizzas over toppings; keeps the stored choice where possible */
-export function reconcileToppingCounts(stored: Record<string, number>, total: number): Record<string, number> {
+export function reconcileToppingCounts(
+  stored: Record<string, number>,
+  total: number,
+  catalogue: PizzaTopping[] = getAllToppings(),
+): Record<string, number> {
   const counts: Record<string, number> = {};
   let sum = 0;
-  for (const t of PIZZA_TOPPINGS) {
+  for (const t of catalogue) {
     const n = Math.max(0, Math.floor(stored[t.id] ?? 0));
     if (n > 0) {
       counts[t.id] = n;
@@ -90,8 +197,8 @@ export function reconcileToppingCounts(stored: Record<string, number>, total: nu
   }
   if (sum === 0) return { [PIZZA_TOPPINGS[0].id]: total };
   // Too many (dough count was lowered): remove from the end of the menu first
-  for (let i = PIZZA_TOPPINGS.length - 1; i >= 0 && sum > total; i--) {
-    const id = PIZZA_TOPPINGS[i].id;
+  for (let i = catalogue.length - 1; i >= 0 && sum > total; i--) {
+    const id = catalogue[i].id;
     const take = Math.min(counts[id] ?? 0, sum - total);
     if (take > 0) {
       counts[id] -= take;
@@ -106,21 +213,40 @@ export function buildShoppingList(
   recipe: PizzaRecipe,
   calc: IngredientBreakdown,
   toppingCounts: Record<string, number>,
+  catalogue: PizzaTopping[] = getAllToppings(),
 ): ShoppingItem[] {
   const items: ShoppingItem[] = [];
 
   // --- Dough ---
   const isSourdough = recipe.yeastType === 'sourdough';
-  const flourToBuy = isSourdough ? calc.totalFlourG - calc.totalYeastG / 2 : calc.totalFlourG;
+  const totalFlourToBuy = isSourdough ? calc.totalFlourG - calc.totalYeastG / 2 : calc.totalFlourG;
+  const secondaryFlourG = calc.secondaryFlourG ?? 0;
+  const primaryFlourG = Math.max(0, totalFlourToBuy - secondaryFlourG);
+
   items.push({
     key: 'flour',
     name: `Mehl – ${recipe.flourRecommendation}`,
-    amount: formatWeight(flourToBuy),
-    buy: packHint('flour', flourToBuy),
+    amount: formatWeight(primaryFlourG),
+    buy: packHint('flour', primaryFlourG),
     group: 'Teig',
   });
+  if (secondaryFlourG > 0 && calc.secondaryFlourName) {
+    items.push({
+      key: 'flour-secondary',
+      name: `Zweitmehl – ${calc.secondaryFlourName}`,
+      amount: formatWeight(secondaryFlourG),
+      buy: packHint('flour', secondaryFlourG),
+      group: 'Teig',
+    });
+  }
   if ((calc.kefirG ?? 0) > 0) {
-    items.push({ key: 'kefir', name: 'Kefir', amount: formatWeight(calc.kefirG), buy: packHint('kefir', calc.kefirG), group: 'Teig' });
+    items.push({
+      key: 'kefir',
+      name: 'Kefir',
+      amount: formatWeight(calc.kefirG),
+      buy: packHint('kefir', calc.kefirG),
+      group: 'Teig',
+    });
   }
   if (isSourdough) {
     items.push({
@@ -148,13 +274,25 @@ export function buildShoppingList(
     });
   }
   items.push({ key: 'salt', name: 'Salz', amount: formatWeight(calc.saltG), group: 'Vorrat' });
-  if (calc.oilG > 0) items.push({ key: 'dough-oil', name: 'Olivenöl (Teig)', amount: formatWeight(calc.oilG), group: 'Vorrat' });
-  if (calc.sugarG > 0) items.push({ key: 'sugar', name: 'Zucker / Honig', amount: formatWeight(calc.sugarG), group: 'Vorrat' });
+  if (calc.oilG > 0)
+    items.push({
+      key: 'dough-oil',
+      name: 'Olivenöl (Teig)',
+      amount: formatWeight(calc.oilG),
+      group: 'Vorrat',
+    });
+  if (calc.sugarG > 0)
+    items.push({
+      key: 'sugar',
+      name: 'Zucker / Honig',
+      amount: formatWeight(calc.sugarG),
+      group: 'Vorrat',
+    });
 
   // --- Toppings (scaled with dough ball weight ≈ pizza area) ---
   const scale = recipe.ballWeightG / REFERENCE_BALL_G;
   const totals = new Map<string, { name: string; unit: string; amount: number; pantry: boolean }>();
-  for (const topping of PIZZA_TOPPINGS) {
+  for (const topping of catalogue) {
     const count = toppingCounts[topping.id] ?? 0;
     if (count <= 0) continue;
     for (const ing of topping.ingredients) {
@@ -178,7 +316,10 @@ export function buildShoppingList(
   return items;
 }
 
+// ---------- Persistent Topping Counts & Shopping Checkmarks ----------
+
 const TOPPING_STORAGE_KEY = 'husopizza_toppings_v1';
+const SHOPPING_CHECKED_KEY = 'husopizza_shopping_checked_v1';
 
 function loadAllToppingCounts(): Record<string, Record<string, number>> {
   try {
@@ -190,7 +331,6 @@ function loadAllToppingCounts(): Record<string, Record<string, number>> {
   }
 }
 
-/** Stored topping choice for a recipe (not yet reconciled with the pizza count) */
 export function loadToppingCounts(recipeId: string): Record<string, number> {
   return loadAllToppingCounts()[recipeId] ?? {};
 }
@@ -201,7 +341,31 @@ export function saveToppingCounts(recipeId: string, counts: Record<string, numbe
     all[recipeId] = counts;
     localStorage.setItem(TOPPING_STORAGE_KEY, JSON.stringify(all));
   } catch {
-    /* storage unavailable – choice just isn't remembered */
+    /* storage unavailable */
+  }
+}
+
+function loadAllShoppingChecked(): Record<string, Record<string, boolean>> {
+  try {
+    const raw = localStorage.getItem(SHOPPING_CHECKED_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadShoppingChecked(recipeId: string): Record<string, boolean> {
+  return loadAllShoppingChecked()[recipeId] ?? {};
+}
+
+export function saveShoppingChecked(recipeId: string, checked: Record<string, boolean>): void {
+  try {
+    const all = loadAllShoppingChecked();
+    all[recipeId] = checked;
+    localStorage.setItem(SHOPPING_CHECKED_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable */
   }
 }
 
@@ -230,8 +394,10 @@ export function shoppingListToText(
   items: ShoppingItem[],
   toppingCounts: Record<string, number>,
   unitLabel: string,
+  catalogue: PizzaTopping[] = getAllToppings(),
 ): string {
-  const pizzas = PIZZA_TOPPINGS.filter((t) => (toppingCounts[t.id] ?? 0) > 0)
+  const pizzas = catalogue
+    .filter((t) => (toppingCounts[t.id] ?? 0) > 0)
     .map((t) => `${toppingCounts[t.id]}× ${t.name}`)
     .join(', ');
   const lines = [`🛒 Einkaufsliste – ${recipe.name} (${recipe.ballCount} ${unitLabel})`];

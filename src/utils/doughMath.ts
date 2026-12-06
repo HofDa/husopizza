@@ -1,4 +1,10 @@
-import type { IngredientBreakdown, PizzaRecipe, YeastType } from '../types/pizza';
+import type {
+  IngredientBreakdown,
+  MixingMethod,
+  PizzaRecipe,
+  PrefermentType,
+  YeastType,
+} from '../types/pizza';
 
 /**
  * Conversion factors relative to fresh compressed yeast (Frischhefe = 1.0).
@@ -45,6 +51,118 @@ export function getYeastLabel(yeastType: YeastType): string {
   }
 }
 
+export interface WaterTempRecommendation {
+  /** Recommended water temperature in °C (clamped to 2–36 °C) */
+  waterTempC: number;
+  /** Target final dough temperature in °C */
+  targetDoughTempC: number;
+  /** Human-readable kitchen hint in German */
+  label: string;
+}
+
+/**
+ * Desired Dough Temperature (DDT) water temperature formula.
+ * Targets 23 °C dough off the mixer so fermentation timelines stay accurate:
+ * - Without preferment: waterTemp = 3 * DDT - roomTemp - flourTemp - friction
+ * - With preferment:    waterTemp = 4 * DDT - roomTemp - flourTemp - prefermentTemp - friction
+ */
+export function calculateWaterTemp(
+  roomTempC: number,
+  mixingMethod: MixingMethod = 'hand',
+  prefermentType: PrefermentType = 'none',
+  fridgeTempC = 4,
+): WaterTempRecommendation {
+  const targetDoughTempC = 23;
+  const flourTempC = roomTempC;
+  const frictionC = mixingMethod === 'machine' ? 7 : 2;
+
+  let rawWaterC: number;
+  if (prefermentType === 'poolish') {
+    // Poolish usually comes from the fridge (~fridgeTempC + 2)
+    const prefTempC = Math.min(roomTempC, fridgeTempC + 2);
+    rawWaterC = 4 * targetDoughTempC - roomTempC - flourTempC - prefTempC - frictionC;
+  } else if (prefermentType === 'biga') {
+    // Biga typically ferments cool (~16–18 °C)
+    const prefTempC = Math.min(roomTempC, 17);
+    rawWaterC = 4 * targetDoughTempC - roomTempC - flourTempC - prefTempC - frictionC;
+  } else {
+    rawWaterC = 3 * targetDoughTempC - roomTempC - flourTempC - frictionC;
+  }
+
+  const waterTempC = Math.round(Math.min(36, Math.max(2, rawWaterC)));
+  let label: string;
+  if (waterTempC <= 8) label = 'eis-/kühlschrankkalt';
+  else if (waterTempC <= 15) label = 'kühl aus dem Hahn';
+  else if (waterTempC <= 22) label = 'zimmerwarm';
+  else if (waterTempC <= 28) label = 'lauwarm';
+  else label = 'handwarm (max. 36 °C)';
+
+  return { waterTempC, targetDoughTempC, label };
+}
+
+export interface DoughGuardrail {
+  id: string;
+  level: 'info' | 'warn';
+  message: string;
+}
+
+/**
+ * Gentle baking guardrails for high hydration, long cold ferments, or extreme temperatures.
+ */
+export function getDoughGuardrails(
+  recipe: PizzaRecipe,
+  calc: IngredientBreakdown,
+): DoughGuardrail[] {
+  const warnings: DoughGuardrail[] = [];
+  const weakFlour = /405|W200|W220|W240/i.test(recipe.flourRecommendation);
+
+  if (recipe.hydrationPct >= 75 && weakFlour) {
+    warnings.push({
+      id: 'high-hydr-weak-flour',
+      level: 'warn',
+      message: `${recipe.hydrationPct} % Hydration ist sehr feucht für schwaches Mehl – nimm ein starkes Tipo 00 (mind. 13 % Protein / W320+) oder reduziere auf 65–68 %.`,
+    });
+  } else if (recipe.hydrationPct >= 75) {
+    warnings.push({
+      id: 'high-hydr-tip',
+      level: 'info',
+      message: `Hohe Hydration (${recipe.hydrationPct} %): Gib das letzte Viertel Wasser schluckweise dazu (Bassinage) und arbeite mit feuchten Händen.`,
+    });
+  }
+
+  if (calc.totalCtHours >= 48 && recipe.fridgeTempC > 5) {
+    warnings.push({
+      id: 'long-ct-warm-fridge',
+      level: 'warn',
+      message: `Bei ${Math.round(calc.totalCtHours)} Std. Kaltgare und ${recipe.fridgeTempC} °C kann der Teig übergären – ideal sind 3–4 °C (unterstes Fach).`,
+    });
+  } else if (calc.totalCtHours >= 48 && weakFlour) {
+    warnings.push({
+      id: 'long-ct-weak-flour',
+      level: 'warn',
+      message: `Für ${Math.round(calc.totalCtHours)} Std. Kaltgare braucht das Glutengerüst ein starkes Mehl (W300+ / ≥12,5 % Protein).`,
+    });
+  }
+
+  if (recipe.roomTempC >= 26 && calc.totalRtHours >= 5) {
+    warnings.push({
+      id: 'hot-room',
+      level: 'info',
+      message: `Sehr warm (${recipe.roomTempC} °C): Teig schneller im Blick behalten und kühles Wasser zum Kneten verwenden.`,
+    });
+  }
+
+  if (recipe.flourBlend && recipe.flourBlend.pct >= 30 && recipe.hydrationPct < 65) {
+    warnings.push({
+      id: 'blend-hydration',
+      level: 'info',
+      message: `Bei ${recipe.flourBlend.pct} % ${recipe.flourBlend.name} bindet das Mehl oft mehr Wasser – 2–4 % extra Hydration halten den Teig geschmeidig.`,
+    });
+  }
+
+  return warnings;
+}
+
 /**
  * Compute total room-temperature fermentation hours and cold-temperature fermentation hours
  * from the recipe's timeline steps.
@@ -85,13 +203,6 @@ export function computeFermentationHours(recipe: PizzaRecipe): {
 /**
  * Estimates fresh compressed yeast percentage (% of total flour) based on
  * room temp fermentation hours, cold temp fermentation hours, room temp, and fridge temp.
- *
- * Calibrated to standard Neapolitan / artisanal pizza fermentation curves:
- * - 6h @ 22°C -> ~0.55% fresh yeast
- * - 12h @ 20°C -> ~0.30% fresh yeast
- * - 24h @ 20°C -> ~0.15% fresh yeast
- * - 18h @ 4°C + 6h @ 21°C -> ~0.28% fresh yeast
- * - 42h @ 4°C + 6h @ 21°C -> ~0.18% fresh yeast
  */
 export function estimateFreshYeastPct(
   rtHours: number,
@@ -100,32 +211,23 @@ export function estimateFreshYeastPct(
   fridgeTempC: number,
   saltPct: number,
 ): number {
-  // Temperature activity multiplier relative to 20°C (Q10 ~ 2.2)
   const rtFactor = Math.pow(2.2, (roomTempC - 20) / 10);
-  // Cold fermentation activity: at 4°C yeast is roughly 12-15% as active as at 20°C,
-  // plus thermal cool-down inertia (~1.5 equivalent RT hours) when entering the fridge.
   const ctFactor = Math.pow(2.2, (fridgeTempC - 20) / 10) * 0.65;
   const effectiveHoursAt20C =
     Math.max(0.5, rtHours * rtFactor + ctHours * ctFactor + (ctHours > 0 ? 1.2 : 0));
 
-  // Salt slows yeast slightly above 2%
   const saltModifier = 1 + Math.max(0, saltPct - 2) * 0.08;
-
-  // Power-law fit: at 24h @ 20°C -> 0.15%, at 6h @ 20°C -> 0.65%
   const rawPct = (3.9 / Math.pow(effectiveHoursAt20C, 1.03)) * saltModifier;
-
-  // Clamp to sensible baking limits (0.04% to 2.5%)
   return Math.min(2.5, Math.max(0.04, roundGrams(rawPct, 3)));
 }
 
 /**
- * Full Baker's Math calculation with optional Poolish or Biga preferment
- * and accurate Sourdough (100% hydration) accounting.
+ * Full Baker's Math calculation with optional Poolish or Biga preferment,
+ * optional secondary flour blend, Kefir water replacement, and Sourdough (100% hydration) accounting.
  */
 export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
   const { rtHours, ctHours, totalMinutes } = computeFermentationHours(recipe);
 
-  // Determine effective yeast percentage in the selected yeastType's unit
   let effectiveYeastPct: number;
   if (recipe.autoYeast) {
     const autoFreshPct = estimateFreshYeastPct(
@@ -140,7 +242,6 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     } else if (recipe.yeastType === 'dry') {
       effectiveYeastPct = roundGrams(autoFreshPct * FRESH_TO_DRY_RATIO, 3);
     } else {
-      // Sourdough (100% hydration): scale roughly 8% to 22% based on fermentation length
       const sourdoughPct = Math.min(24, Math.max(6, roundGrams(autoFreshPct * 55, 1)));
       effectiveYeastPct = sourdoughPct;
     }
@@ -148,13 +249,7 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     effectiveYeastPct = Math.max(0, recipe.manualYeastPct);
   }
 
-  // Total baker's percentage sum (flour is 100%)
-  // For sourdough (100% hydration), starter adds flour+water already accounted in overall dough hydration:
-  // If user wants 65% TOTAL hydration and 15% sourdough starter (100% hydr.),
-  // totalFlour includes starterFlour (starter/2) and totalWater includes starterWater (starter/2).
-  // So total weight denominator = 1 + hydration + salt + oil + sugar (+ commercial yeast if not sourdough).
   const commercialYeastPct = recipe.yeastType === 'sourdough' ? 0 : effectiveYeastPct;
-  // Kefir's water is already part of hydrationPct – only its solids add extra weight
   const kefirPct = Math.max(0, recipe.kefirPct ?? 0);
   const totalPct =
     100 +
@@ -165,15 +260,15 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     recipe.sugarPct +
     commercialYeastPct;
 
-  const totalFlourG = recipe.targetFlourG ?? (Math.max(50, recipe.ballCount * recipe.ballWeightG) * 100) / totalPct;
-  const totalDoughWeightG = totalFlourG * totalPct / 100;
+  const totalFlourG =
+    recipe.targetFlourG ?? (Math.max(50, recipe.ballCount * recipe.ballWeightG) * 100) / totalPct;
+  const totalDoughWeightG = (totalFlourG * totalPct) / 100;
   const totalWaterG = totalFlourG * (recipe.hydrationPct / 100);
   const saltG = totalFlourG * (recipe.saltPct / 100);
   const oilG = totalFlourG * (recipe.oilPct / 100);
   const sugarG = totalFlourG * (recipe.sugarPct / 100);
   const totalYeastG = totalFlourG * (effectiveYeastPct / 100);
 
-  // Preferment breakdown (only applies for poolish / biga with commercial yeast or standalone preferment)
   const prefEnabled = recipe.preferment.type !== 'none' && recipe.preferment.flourPct > 0;
   let prefFlourG = 0;
   let prefWaterG = 0;
@@ -182,7 +277,6 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
   if (prefEnabled) {
     const safeFlourPct = Math.min(100, Math.max(5, recipe.preferment.flourPct));
     prefFlourG = totalFlourG * (safeFlourPct / 100);
-    // Cap preferment water so main dough water never goes negative
     prefWaterG = Math.min(totalWaterG, prefFlourG * (recipe.preferment.hydrationPct / 100));
 
     if (recipe.yeastType === 'sourdough') {
@@ -191,17 +285,14 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
       const prefFreshYeastG = prefFlourG * (recipe.preferment.yeastPct / 100);
       prefYeastG =
         recipe.yeastType === 'dry' ? prefFreshYeastG * FRESH_TO_DRY_RATIO : prefFreshYeastG;
-      // Ensure preferment yeast is at least 0.05g when enabled and does not exceed total if auto
       prefYeastG = Math.max(0.05, prefYeastG);
     }
   }
 
-  // Main dough ingredients
   let mainFlourG = totalFlourG - prefFlourG;
   let mainWaterG = totalWaterG - prefWaterG;
   let mainYeastG = prefEnabled ? Math.max(0, totalYeastG - prefYeastG) : totalYeastG;
 
-  // If sourdough is used without separate preferment, subtract starter's flour & water from main dough
   if (recipe.yeastType === 'sourdough') {
     const starterFlour = totalYeastG / 2;
     const starterWater = totalYeastG / 2;
@@ -209,16 +300,24 @@ export function calculateDough(recipe: PizzaRecipe): IngredientBreakdown {
     mainWaterG = Math.max(0, mainWaterG - starterWater);
   }
 
-  // Kefir goes into the main dough and replaces part of its water (never more than is left)
   const kefirG = Math.min(totalFlourG * (kefirPct / 100), mainWaterG / KEFIR_WATER_SHARE);
   mainWaterG = Math.max(0, mainWaterG - kefirG * KEFIR_WATER_SHARE);
 
-  // If preferment yeast exceeds totalYeastG (e.g. classic 1% Biga), adjust totalYeastG to reflect actual sum
   const actualTotalYeastG = prefEnabled ? prefYeastG + mainYeastG : totalYeastG;
+
+  // Optional secondary flour blend (capped to main dough flour so preferment stays pure primary flour)
+  const blendPct =
+    recipe.flourBlend && recipe.flourBlend.pct > 0 && recipe.flourBlend.name.trim()
+      ? Math.min(50, Math.max(0, recipe.flourBlend.pct))
+      : 0;
+  const secondaryFlourG =
+    blendPct > 0 ? Math.min(mainFlourG, totalFlourG * (blendPct / 100)) : 0;
 
   return {
     totalDoughWeightG: roundGrams(totalDoughWeightG, 0),
     totalFlourG: roundGrams(totalFlourG, 1),
+    secondaryFlourG: secondaryFlourG > 0 ? roundGrams(secondaryFlourG, 1) : undefined,
+    secondaryFlourName: secondaryFlourG > 0 ? recipe.flourBlend!.name.trim() : undefined,
     totalWaterG: roundGrams(totalWaterG, 1),
     saltG: roundGrams(saltG, 1),
     oilG: roundGrams(oilG, 1),

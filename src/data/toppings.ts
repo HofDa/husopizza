@@ -24,6 +24,8 @@ export interface PizzaTopping {
   name: string;
   emoji: string;
   category: ToppingCategory;
+  /** User-created custom topping */
+  isCustom?: boolean;
   /** One-line summary shown in the list */
   hint: string;
   /** How to top & bake it */

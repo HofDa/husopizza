@@ -1,12 +1,14 @@
 import { PRESET_RECIPES } from '../data/presets';
-import type { BakeSession, PizzaRecipe } from '../types/pizza';
+import type { PizzaTopping } from '../data/toppings';
+import type { BakeLogEntry, BakeSession, PizzaRecipe } from '../types/pizza';
+import { normalizeRecipe } from './share';
 
 const RECIPES_KEY = 'husopizza_recipes_v1';
 const SESSIONS_KEY = 'husopizza_sessions_v1';
 const ACTIVE_SESSION_KEY = 'husopizza_active_session_v1';
 const SOUND_KEY = 'husopizza_sound_enabled_v1';
-
 const KNOWN_PRESETS_KEY = 'husopizza_known_presets_v1';
+const BAKE_LOGS_KEY = 'husopizza_bake_logs_v1';
 
 /**
  * Merges stored recipes with the current built-in presets:
@@ -104,4 +106,104 @@ export function saveSoundEnabled(enabled: boolean): void {
   } catch {
     // Ignore
   }
+}
+
+export function loadBakeLogs(): BakeLogEntry[] {
+  try {
+    const raw = localStorage.getItem(BAKE_LOGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveBakeLogs(logs: BakeLogEntry[]): void {
+  try {
+    localStorage.setItem(BAKE_LOGS_KEY, JSON.stringify(logs));
+  } catch {
+    // Ignore
+  }
+}
+
+export interface FullBackupPayload {
+  app: 'husopizza';
+  version: 2;
+  exportedAt: string;
+  recipes: PizzaRecipe[];
+  sessions: BakeSession[];
+  bakeLogs: BakeLogEntry[];
+  customToppings: PizzaTopping[];
+}
+
+export function buildFullBackup(data: {
+  recipes: PizzaRecipe[];
+  sessions: BakeSession[];
+  bakeLogs: BakeLogEntry[];
+  customToppings: PizzaTopping[];
+}): FullBackupPayload {
+  return {
+    app: 'husopizza',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    ...data,
+  };
+}
+
+export interface ParsedImport {
+  recipes: PizzaRecipe[];
+  sessions?: BakeSession[];
+  bakeLogs?: BakeLogEntry[];
+  customToppings?: PizzaTopping[];
+}
+
+/**
+ * Accepts either a v2 FullBackupPayload or a legacy array of PizzaRecipe objects.
+ */
+export function parseImportPayload(raw: unknown): ParsedImport | null {
+  if (Array.isArray(raw)) {
+    const recipes = raw.map((r) => normalizeRecipe(r)).filter((r): r is PizzaRecipe => r !== null);
+    return recipes.length > 0 ? { recipes } : null;
+  }
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    const rawRecipes = Array.isArray(obj.recipes) ? obj.recipes : [];
+    const recipes = rawRecipes
+      .map((r) => normalizeRecipe(r))
+      .filter((r): r is PizzaRecipe => r !== null);
+
+    const sessions = Array.isArray(obj.sessions)
+      ? (obj.sessions.filter(
+          (s) => s && typeof s === 'object' && Array.isArray((s as BakeSession).steps),
+        ) as BakeSession[])
+      : undefined;
+
+    const bakeLogs = Array.isArray(obj.bakeLogs)
+      ? (obj.bakeLogs.filter(
+          (l) => l && typeof l === 'object' && typeof (l as BakeLogEntry).recipeId === 'string',
+        ) as BakeLogEntry[])
+      : undefined;
+
+    const customToppings = Array.isArray(obj.customToppings)
+      ? (obj.customToppings.filter(
+          (t) =>
+            t &&
+            typeof t === 'object' &&
+            typeof (t as PizzaTopping).name === 'string' &&
+            Array.isArray((t as PizzaTopping).ingredients),
+        ) as PizzaTopping[])
+      : undefined;
+
+    if (
+      recipes.length === 0 &&
+      (!sessions || sessions.length === 0) &&
+      (!bakeLogs || bakeLogs.length === 0) &&
+      (!customToppings || customToppings.length === 0)
+    ) {
+      return null;
+    }
+    return { recipes, sessions, bakeLogs, customToppings };
+  }
+  return null;
 }

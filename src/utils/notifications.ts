@@ -31,13 +31,28 @@ export async function sendBrowserNotification(
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && 'showNotification' in reg) {
-        await reg.showNotification(title, {
+        const safeTag = tag ?? `husopizza-${Date.now()}`;
+        const isStepReminder = /^husopizza-session-.+-\d+$/.test(safeTag);
+        const options: NotificationOptions & {
+          actions?: { action: string; title: string }[];
+          data?: { tag: string };
+        } = {
           body,
           icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
           badge: `${import.meta.env.BASE_URL}icons/icon-192.png`,
-          tag: tag ?? `husopizza-${Date.now()}`,
+          tag: safeTag,
           requireInteraction: true,
-        });
+          data: { tag: safeTag },
+          ...(isStepReminder
+            ? {
+                actions: [
+                  { action: 'done', title: '✓ Erledigt' },
+                  { action: 'snooze', title: '+10 Min.' },
+                ],
+              }
+            : {}),
+        };
+        await reg.showNotification(title, options);
         return true;
       }
     }

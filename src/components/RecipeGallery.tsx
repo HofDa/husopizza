@@ -8,12 +8,16 @@ import {
   MoreHorizontal,
   Plus,
   RotateCcw,
+  Search,
   Share2,
   SlidersHorizontal,
+  Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
-import type { PizzaRecipe } from '../types/pizza';
+import type { BakeLogEntry, PizzaRecipe } from '../types/pizza';
+import { parseImportPayload, type ParsedImport } from '../utils/storage';
 import { getTotalDurationMinutes } from '../utils/timeline';
 import {
   formatDurationCompact,
@@ -22,18 +26,19 @@ import {
   matchesTimeFilter,
   type TimeFilter,
 } from '../utils/ui';
-import { normalizeRecipe } from '../utils/share';
 import { PhaseBar } from './PhaseBar';
 
 interface RecipeGalleryProps {
   recipes: PizzaRecipe[];
+  bakeLogs: BakeLogEntry[];
   selectedRecipeId: string;
   onSelectRecipe: (id: string) => void;
   onPlanRecipe: (id: string) => void;
   onCreateRecipe: () => void;
   onDeleteRecipe: (id: string) => void;
   onResetPresets: () => void;
-  onImportRecipes: (imported: PizzaRecipe[]) => void;
+  onExportFullBackup: () => void;
+  onImportBackup: (imported: ParsedImport) => void;
   onNotify: (message: string) => void;
   onShareRecipe: (recipe: PizzaRecipe) => void;
 }
@@ -49,19 +54,22 @@ const TIME_FILTERS: { value: TimeFilter; label: string; hint: string }[] = [
 
 export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
   recipes,
+  bakeLogs,
   selectedRecipeId,
   onSelectRecipe,
   onPlanRecipe,
   onCreateRecipe,
   onDeleteRecipe,
   onResetPresets,
-  onImportRecipes,
+  onExportFullBackup,
+  onImportBackup,
   onNotify,
   onShareRecipe,
 }) => {
   const [activeTag, setActiveTag] = useState<string>('Alle');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
   const [ovenFilter, setOvenFilter] = useState<OvenFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -80,30 +88,29 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
     return ['Alle', ...unique];
   }, [recipes]);
 
-  const filtered = useMemo(
-    () =>
-      recipes.filter((r) => {
-        if (activeTag !== 'Alle' && r.styleTag !== activeTag) return false;
-        if (!matchesTimeFilter(getTotalDurationMinutes(r.steps), timeFilter)) return false;
-        if (ovenFilter === 'pizzaoven' && r.ovenTempC < 380) return false;
-        if (ovenFilter === 'home' && r.ovenTempC >= 380) return false;
-        return true;
-      }),
-    [recipes, activeTag, timeFilter, ovenFilter],
-  );
+  const latestLogByRecipe = useMemo(() => {
+    const map = new Map<string, BakeLogEntry>();
+    for (const log of bakeLogs) {
+      const existing = map.get(log.recipeId);
+      if (!existing || log.date > existing.date) map.set(log.recipeId, log);
+    }
+    return map;
+  }, [bakeLogs]);
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(recipes, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'husopizza-rezepte.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    setMenuOpen(false);
-  };
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return recipes.filter((r) => {
+      if (activeTag !== 'Alle' && r.styleTag !== activeTag) return false;
+      if (!matchesTimeFilter(getTotalDurationMinutes(r.steps), timeFilter)) return false;
+      if (ovenFilter === 'pizzaoven' && r.ovenTempC < 380) return false;
+      if (ovenFilter === 'home' && r.ovenTempC >= 380) return false;
+      if (q) {
+        const hay = `${r.name} ${r.subtitle} ${r.styleTag} ${r.description} ${r.flourRecommendation}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [recipes, activeTag, timeFilter, ovenFilter, searchQuery]);
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -111,14 +118,9 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!Array.isArray(parsed)) throw new Error('Ungültiges Format');
-        const valid = parsed
-          .map((r) => normalizeRecipe(r))
-          .filter((r): r is PizzaRecipe => r !== null);
-        if (valid.length === 0) throw new Error('Keine gültigen Rezepte gefunden');
-        onImportRecipes(valid);
-        onNotify(`📥 ${valid.length} Rezept(e) importiert`);
+        const parsed = parseImportPayload(JSON.parse(String(reader.result)));
+        if (!parsed) throw new Error('Keine gültigen Daten gefunden');
+        onImportBackup(parsed);
       } catch {
         onNotify('Import fehlgeschlagen – bitte eine HusoPizza-JSON wählen');
       }
@@ -132,6 +134,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
     setActiveTag('Alle');
     setTimeFilter('all');
     setOvenFilter('all');
+    setSearchQuery('');
   };
 
   return (
@@ -162,11 +165,18 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
             </button>
             {menuOpen && (
               <div className="menu" role="menu">
-                <button type="button" role="menuitem" onClick={handleExport}>
-                  <Download size={15} /> Rezepte exportieren
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onExportFullBackup();
+                    setMenuOpen(false);
+                  }}
+                >
+                  <Download size={15} /> Voll-Backup exportieren
                 </button>
                 <button type="button" role="menuitem" onClick={() => fileInputRef.current?.click()}>
-                  <Upload size={15} /> Rezepte importieren
+                  <Upload size={15} /> Backup / Rezepte importieren
                 </button>
                 <button
                   type="button"
@@ -192,6 +202,26 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
       </div>
 
       <div className="filter-panel">
+        <div className="search-input-wrap" style={{ marginBottom: 4 }}>
+          <Search size={15} className="search-icon" />
+          <input
+            type="search"
+            className="input search-input"
+            placeholder="Rezept suchen (z. B. Biga, 72h, Kefir, Pinsa, Sauerteig)…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear"
+              onClick={() => setSearchQuery('')}
+              aria-label="Suche leeren"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
         <div className="filter-row">
           <span className="filter-label">Zeit</span>
           <div className="chip-row">
@@ -263,6 +293,7 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
             const totalMinutes = getTotalDurationMinutes(recipe.steps);
             const isSelected = recipe.id === selectedRecipeId;
             const hue = getStyleHue(recipe.styleTag);
+            const lastLog = latestLogByRecipe.get(recipe.id);
 
             return (
               <article
@@ -284,10 +315,10 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                       <span className="tag tag-glass">{recipe.styleTag}</span>
                       {recipe.preferment.type !== 'none' &&
                         recipe.styleTag.toLowerCase() !== recipe.preferment.type && (
-                        <span className="tag tag-glass">
-                          {recipe.preferment.type === 'poolish' ? 'Poolish' : 'Biga'}
-                        </span>
-                      )}
+                          <span className="tag tag-glass">
+                            {recipe.preferment.type === 'poolish' ? 'Poolish' : 'Biga'}
+                          </span>
+                        )}
                       {!recipe.isPreset && <span className="tag tag-glass">Eigenes</span>}
                     </div>
                   </div>
@@ -296,6 +327,16 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                     <h2 className="recipe-card-title">{recipe.name}</h2>
                     <div className="recipe-card-sub">{recipe.subtitle}</div>
                     <p className="recipe-card-desc">{recipe.description}</p>
+
+                    {lastLog && (
+                      <div className="recipe-log-pill">
+                        <Star size={12} fill="currentColor" style={{ color: 'var(--amber)' }} />
+                        <strong>{lastLog.rating}/5</strong>
+                        <span>
+                          {lastLog.tags[0] || lastLog.note || `${lastLog.hydrationPct} % Hydr.`}
+                        </span>
+                      </div>
+                    )}
 
                     <PhaseBar steps={recipe.steps} />
 
@@ -339,26 +380,26 @@ export const RecipeGallery: React.FC<RecipeGalleryProps> = ({
                     Anpassen
                   </button>
                   <div className="card-icon-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    title="Rezept mit Freunden teilen"
-                    aria-label="Rezept teilen"
-                    onClick={() => onShareRecipe(recipe)}
-                  >
-                    <Share2 size={15} />
-                  </button>
-                  {!recipe.isPreset && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-icon"
-                      title="Rezept löschen"
-                      aria-label="Rezept löschen"
-                      onClick={() => onDeleteRecipe(recipe.id)}
+                      title="Rezept mit Freunden teilen"
+                      aria-label="Rezept teilen"
+                      onClick={() => onShareRecipe(recipe)}
                     >
-                      <Trash2 size={15} />
+                      <Share2 size={15} />
                     </button>
-                  )}
+                    {!recipe.isPreset && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        title="Rezept löschen"
+                        aria-label="Rezept löschen"
+                        onClick={() => onDeleteRecipe(recipe.id)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

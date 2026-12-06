@@ -46,6 +46,7 @@ export function createBakeSession(
   mode: ScheduleMode,
   anchorDate: Date,
   reminderLeadMinutes = 0,
+  toppingCounts?: Record<string, number>,
 ): BakeSession {
   const calculation = calculateDough(recipe);
   const steps = buildScheduledSteps(recipe, mode, anchorDate);
@@ -64,11 +65,28 @@ export function createBakeSession(
     reminderLeadMinutes,
     steps,
     checkedIngredients: {},
+    toppingCounts: toppingCounts ? { ...toppingCounts } : undefined,
     createdAt: new Date().toISOString(),
     calculation,
     yeastType: recipe.yeastType,
     flourRecommendation: recipe.flourRecommendation,
   };
+}
+
+/**
+ * Snoozes a specific step by `extraMinutes` from now (or its scheduled time, whichever is later)
+ * and ripples all following steps accordingly.
+ */
+export function snoozeSessionStep(
+  session: BakeSession,
+  stepIndex: number,
+  extraMinutes = 10,
+  nowMs = Date.now(),
+): BakeSession {
+  const step = session.steps[stepIndex];
+  if (!step) return session;
+  const baseMs = Math.max(nowMs, new Date(step.scheduledAt).getTime());
+  return shiftSessionFromStep(session, stepIndex, new Date(baseMs + extraMinutes * 60_000));
 }
 
 /**

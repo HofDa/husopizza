@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Bell,
@@ -8,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Droplets,
   Share2,
   Flame,
   Info,
@@ -16,10 +18,13 @@ import {
   RotateCcw,
   Settings2,
   Sparkles,
+  Star,
   Thermometer,
   Trash2,
 } from 'lucide-react';
+import type { PizzaTopping } from '../data/toppings';
 import type {
+  BakeLogEntry,
   PizzaRecipe,
   PrefermentType,
   StepCategory,
@@ -28,6 +33,8 @@ import type {
 } from '../types/pizza';
 import {
   calculateDough,
+  calculateWaterTemp,
+  getDoughGuardrails,
   syncPortionWeight,
   formatWeight,
   formatYeastWeight,
@@ -48,6 +55,10 @@ import { ShoppingCard } from './ShoppingCard';
 
 interface RecipeCalculatorProps {
   recipe: PizzaRecipe;
+  bakeLogs: BakeLogEntry[];
+  customToppings: PizzaTopping[];
+  onAddCustomTopping: (topping: PizzaTopping) => void;
+  onDeleteCustomTopping: (id: string) => void;
   onUpdateRecipe: (updated: PizzaRecipe) => void;
   onDuplicateRecipe: (recipe: PizzaRecipe) => void;
   onResetRecipe: (id: string) => void;
@@ -55,6 +66,8 @@ interface RecipeCalculatorProps {
   onShareRecipe: (recipe: PizzaRecipe) => void;
   onNotify: (message: string) => void;
 }
+
+const FLOUR_BLEND_PRESETS = ['Vollkornweizen', 'Semola rimacinata', 'Dinkel Typ 630', 'Weizen Typ 550'];
 
 const STEP_CATEGORIES: { value: StepCategory; label: string }[] = [
   { value: 'preferment', label: 'Vorteig' },
@@ -69,6 +82,10 @@ const STEP_CATEGORIES: { value: StepCategory; label: string }[] = [
 
 export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
   recipe,
+  bakeLogs,
+  customToppings,
+  onAddCustomTopping,
+  onDeleteCustomTopping,
   onUpdateRecipe,
   onDuplicateRecipe,
   onResetRecipe,
@@ -83,6 +100,25 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
   const tray = isTrayRecipe(recipe);
 
   const calc = useMemo(() => calculateDough(recipe), [recipe]);
+  const waterTemp = useMemo(
+    () =>
+      calculateWaterTemp(
+        recipe.roomTempC,
+        recipe.mixingMethod ?? 'hand',
+        recipe.preferment.type,
+        recipe.fridgeTempC,
+      ),
+    [recipe.roomTempC, recipe.mixingMethod, recipe.preferment.type, recipe.fridgeTempC],
+  );
+  const guardrails = useMemo(() => getDoughGuardrails(recipe, calc), [recipe, calc]);
+  const recipeLogs = useMemo(
+    () =>
+      bakeLogs
+        .filter((l) => l.recipeId === recipe.id)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [bakeLogs, recipe.id],
+  );
+  const lastLog = recipeLogs[0] ?? null;
 
   const patch = (partial: Partial<PizzaRecipe>) => {
     onUpdateRecipe(syncPortionWeight({
@@ -188,6 +224,18 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
           </div>
           <h1 className="section-title">{recipe.name}</h1>
           <p className="section-subtitle">{recipe.description}</p>
+          {lastLog && (
+            <div className="calc-last-log">
+              <Star size={14} fill="currentColor" style={{ color: 'var(--amber)', flexShrink: 0 }} />
+              <span>
+                <strong>
+                  Letzter Backtag ({new Date(lastLog.date).toLocaleDateString('de-DE')}): {lastLog.rating}/5
+                </strong>
+                {lastLog.tags.length > 0 ? ` · ${lastLog.tags.join(', ')}` : ''}
+                {lastLog.note ? ` — „${lastLog.note}“` : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex-wrap">
@@ -695,9 +743,86 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
                 </div>
               </div>
             )}
+            <div className="divider" />
+
+            {/* Optionale Mehl-Mischung */}
+            <div className="field">
+              <span className="field-label">
+                <span>Mehl-Mischung (optionales Zweitmehl)</span>
+                <span className="field-value">
+                  {recipe.flourBlend && recipe.flourBlend.pct > 0
+                    ? `${recipe.flourBlend.pct} % ${recipe.flourBlend.name}`
+                    : '100 % Hauptmehl'}
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                step={5}
+                value={recipe.flourBlend?.pct ?? 0}
+                onChange={(e) => {
+                  const pct = Number(e.target.value);
+                  if (pct <= 0) {
+                    patch({ flourBlend: undefined });
+                  } else {
+                    patch({
+                      flourBlend: {
+                        name: recipe.flourBlend?.name || FLOUR_BLEND_PRESETS[0],
+                        pct,
+                      },
+                    });
+                  }
+                }}
+              />
+              {recipe.flourBlend && recipe.flourBlend.pct > 0 && (
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="chip-row" style={{ marginBottom: 0 }}>
+                    {FLOUR_BLEND_PRESETS.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`chip chip-sm ${recipe.flourBlend?.name === name ? 'active' : ''}`}
+                        onClick={() =>
+                          patch({ flourBlend: { name, pct: recipe.flourBlend?.pct ?? 20 } })
+                        }
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    className="input"
+                    placeholder="Oder eigenes Zweitmehl eingeben…"
+                    value={recipe.flourBlend.name}
+                    onChange={(e) =>
+                      patch({
+                        flourBlend: { name: e.target.value, pct: recipe.flourBlend?.pct ?? 20 },
+                      })
+                    }
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           </>
+          )}
+
+          {/* Smart Guardrails */}
+          {guardrails.length > 0 && (
+            <div className="guardrails-stack">
+              {guardrails.map((g) => (
+                <div key={g.id} className={`guardrail-banner ${g.level}`}>
+                  {g.level === 'warn' ? (
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                  ) : (
+                    <Info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                  )}
+                  <span>{g.message}</span>
+                </div>
+              ))}
+            </div>
           )}
 
           {/* Timeline-Schritte im Rezept anpassen */}
@@ -960,22 +1085,41 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
             <div className="ingredient-row">
               <div>
                 <div className="ingredient-name">
-                  {calc.preferment.enabled ? 'Restliches Mehl' : 'Mehl'}
+                  {calc.preferment.enabled
+                    ? 'Restliches Hauptmehl'
+                    : calc.secondaryFlourG
+                      ? 'Hauptmehl'
+                      : 'Mehl'}
                 </div>
                 <div className="ingredient-sub">
                   {recipe.yeastType === 'sourdough'
                     ? `Gesamt inkl. Sauerteig: ${formatWeight(calc.totalFlourG)}`
-                    : '100 % Basis'}
+                    : calc.secondaryFlourG
+                      ? `${100 - (recipe.flourBlend?.pct ?? 0)} % · ${recipe.flourRecommendation}`
+                      : '100 % Basis'}
                 </div>
               </div>
               <div className="ingredient-amount">
                 {formatWeight(
-                  calc.preferment.enabled || recipe.yeastType === 'sourdough'
-                    ? calc.mainDough.flourG
-                    : calc.totalFlourG,
+                  Math.max(
+                    0,
+                    (calc.preferment.enabled || recipe.yeastType === 'sourdough'
+                      ? calc.mainDough.flourG
+                      : calc.totalFlourG) - (calc.secondaryFlourG ?? 0),
+                  ),
                 )}
               </div>
             </div>
+
+            {calc.secondaryFlourG && calc.secondaryFlourName && (
+              <div className="ingredient-row">
+                <div>
+                  <div className="ingredient-name">{calc.secondaryFlourName}</div>
+                  <div className="ingredient-sub">{recipe.flourBlend?.pct} % des Gesamtmehls</div>
+                </div>
+                <div className="ingredient-amount">{formatWeight(calc.secondaryFlourG)}</div>
+              </div>
+            )}
 
             <div className="ingredient-row">
               <div>
@@ -1078,6 +1222,41 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
               </div>
             )}
 
+            {/* Wassertemperatur-Empfehlung (DDT) */}
+            <div className="ddt-box">
+              <div className="flex-between" style={{ gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '0.82rem' }}>
+                  <Droplets size={15} style={{ color: 'var(--blue)', flexShrink: 0 }} />
+                  <span>
+                    Wassertemperatur:{' '}
+                    <strong className="mono" style={{ color: 'var(--blue)' }}>
+                      ca. {waterTemp.waterTempC} °C
+                    </strong>{' '}
+                    ({waterTemp.label})
+                  </span>
+                </div>
+                <div className="ddt-toggle" role="group" aria-label="Knetart">
+                  <button
+                    type="button"
+                    className={(recipe.mixingMethod ?? 'hand') === 'hand' ? 'active' : ''}
+                    onClick={() => patch({ mixingMethod: 'hand' })}
+                  >
+                    Hand
+                  </button>
+                  <button
+                    type="button"
+                    className={recipe.mixingMethod === 'machine' ? 'active' : ''}
+                    onClick={() => patch({ mixingMethod: 'machine' })}
+                  >
+                    Maschine
+                  </button>
+                </div>
+              </div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-soft)', marginTop: 4 }}>
+                Für ~{waterTemp.targetDoughTempC} °C Teigtemperatur bei {recipe.roomTempC} °C Raumtemperatur.
+              </div>
+            </div>
+
             <button
               type="button"
               className="btn btn-primary"
@@ -1092,7 +1271,14 @@ export const RecipeCalculator: React.FC<RecipeCalculatorProps> = ({
       </div>
 
       <div className="calc-extra">
-        <ShoppingCard recipe={recipe} calc={calc} onNotify={onNotify} />
+        <ShoppingCard
+          recipe={recipe}
+          calc={calc}
+          customToppings={customToppings}
+          onAddCustomTopping={onAddCustomTopping}
+          onDeleteCustomTopping={onDeleteCustomTopping}
+          onNotify={onNotify}
+        />
       </div>
 
       <div className="mobile-cta">

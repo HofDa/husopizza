@@ -19,7 +19,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { BakeSession, StepCategory } from '../types/pizza';
+import type { PizzaTopping } from '../data/toppings';
+import type { BakeLogEntry, BakeSession, StepCategory } from '../types/pizza';
 import type { PushStatus } from '../utils/push';
 import { formatWeight, formatYeastWeight, getYeastLabel } from '../utils/doughMath';
 import { downloadSessionIcs } from '../utils/icsExport';
@@ -41,6 +42,8 @@ import {
   updateSessionStepDuration,
 } from '../utils/timeline';
 import { formatDurationCompact, getRecipeEmoji, isNightTime } from '../utils/ui';
+import { BakeJournalCard } from './BakeJournalCard';
+import { BakeModeModal } from './BakeModeModal';
 import { Confetti } from './Confetti';
 import { PizzaProgress } from './PizzaProgress';
 import { ToppingCheatSheet } from './ToppingCheatSheet';
@@ -48,6 +51,8 @@ import { ToppingCheatSheet } from './ToppingCheatSheet';
 interface TimelineViewProps {
   sessions: BakeSession[];
   activeSessionId: string | null;
+  bakeLogs: BakeLogEntry[];
+  customToppings: PizzaTopping[];
   nowMs: number;
   soundEnabled: boolean;
   wakeLockActive: boolean;
@@ -55,8 +60,11 @@ interface TimelineViewProps {
   onSelectSession: (id: string) => void;
   onUpdateSession: (updated: BakeSession) => void;
   onDeleteSession: (id: string) => void;
+  onSaveBakeLog: (entry: BakeLogEntry) => void;
+  onDeleteBakeLog: (id: string) => void;
   onToggleSound: () => void;
   onToggleWakeLock: () => void;
+  onEnsureWakeLock: () => void;
   onGoToRecipes: () => void;
   /** Server push state for this device (reminders with locked phone / closed app) */
   pushStatus: PushStatus;
@@ -83,6 +91,8 @@ function getCategoryIcon(category: StepCategory) {
 export const TimelineView: React.FC<TimelineViewProps> = ({
   sessions,
   activeSessionId,
+  bakeLogs,
+  customToppings,
   nowMs,
   soundEnabled,
   wakeLockActive,
@@ -90,8 +100,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onSelectSession,
   onUpdateSession,
   onDeleteSession,
+  onSaveBakeLog,
+  onDeleteBakeLog,
   onToggleSound,
   onToggleWakeLock,
+  onEnsureWakeLock,
   onGoToRecipes,
   pushStatus,
   onPushPermissionChanged,
@@ -100,6 +113,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>(() => getNotificationStatus());
   const [showIngredients, setShowIngredients] = useState<boolean | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [showBakeMode, setShowBakeMode] = useState(false);
+  const [showJournalOverride, setShowJournalOverride] = useState(false);
   const [editingDurationIdx, setEditingDurationIdx] = useState<number | null>(null);
   const [shiftPrompt, setShiftPrompt] = useState<{
     stepIndex: number;
@@ -274,14 +289,31 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   ingredientChecklist.push(
     {
       key: 'main-flour',
-      label: calc.preferment.enabled ? 'Restliches Mehl' : 'Mehl',
+      label: calc.preferment.enabled
+        ? 'Restliches Hauptmehl'
+        : calc.secondaryFlourG
+          ? 'Hauptmehl'
+          : 'Mehl',
       amount: formatWeight(
-        calc.preferment.enabled || session.yeastType === 'sourdough'
-          ? calc.mainDough.flourG
-          : calc.totalFlourG,
+        Math.max(
+          0,
+          (calc.preferment.enabled || session.yeastType === 'sourdough'
+            ? calc.mainDough.flourG
+            : calc.totalFlourG) - (calc.secondaryFlourG ?? 0),
+        ),
       ),
       group: 'Hauptteig',
     },
+    ...(calc.secondaryFlourG && calc.secondaryFlourName
+      ? [
+          {
+            key: 'main-flour-secondary',
+            label: calc.secondaryFlourName,
+            amount: formatWeight(calc.secondaryFlourG),
+            group: 'Hauptteig',
+          },
+        ]
+      : []),
     {
       key: 'main-water',
       label: calc.preferment.enabled ? 'Restliches Wasser' : 'Wasser',
@@ -359,6 +391,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               ))}
             </select>
           )}
+          <button
+            type="button"
+            className="btn btn-sm btn-soft"
+            onClick={() => setShowBakeMode(true)}
+            title="Ofen-Timer & Pizza-für-Pizza Belag-Assistent öffnen"
+          >
+            <Flame size={15} />
+            Back-Modus
+          </button>
           <button type="button" className="btn btn-sm" onClick={onGoToRecipes}>
             <Plus size={15} />
             Neuer Plan
@@ -493,14 +534,31 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </span>
 
           {nextStep && (
-            <button
-              type="button"
-              className="btn btn-white"
-              onClick={() => toggleStepCompleted(nextStepIdx)}
-            >
-              <CheckCircle2 size={17} />
-              Schritt erledigt
-            </button>
+            <div className="flex-wrap" style={{ gap: 8 }}>
+              {(nextStep.category === 'preheat' || nextStep.category === 'bake') && (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{
+                    background: 'rgba(255,255,255,0.18)',
+                    borderColor: 'rgba(255,255,255,0.35)',
+                    color: '#ffffff',
+                  }}
+                  onClick={() => setShowBakeMode(true)}
+                >
+                  <Flame size={16} />
+                  Back-Modus starten
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-white"
+                onClick={() => toggleStepCompleted(nextStepIdx)}
+              >
+                <CheckCircle2 size={17} />
+                Schritt erledigt
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -716,9 +774,36 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         )}
       </div>
 
+      {(allDone || showJournalOverride) && (
+        <BakeJournalCard
+          session={session}
+          logs={bakeLogs}
+          onSaveLog={(entry) => {
+            onSaveBakeLog(entry);
+            onUpdateSession({ ...session, journalLogged: true });
+          }}
+          onDeleteLog={onDeleteBakeLog}
+        />
+      )}
+
+      {!allDone && !showJournalOverride && (
+        <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setShowJournalOverride(true)}
+          >
+            📓 Backtagebuch öffnen
+          </button>
+        </div>
+      )}
+
       <ToppingCheatSheet
         recipeId={session.recipeId}
         ballCount={session.ballCount}
+        ballWeightG={session.ballWeightG}
+        toppingCounts={session.toppingCounts}
+        customToppings={customToppings}
         defaultOpen={nextStep !== null && (nextStep.category === 'preheat' || nextStep.category === 'bake')}
       />
 
@@ -891,6 +976,25 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           );
         })}
       </div>
+
+      {showBakeMode && (
+        <BakeModeModal
+          session={session}
+          customToppings={customToppings}
+          soundEnabled={soundEnabled}
+          onToggleSound={onToggleSound}
+          onEnsureWakeLock={onEnsureWakeLock}
+          onFinishBaking={() => {
+            const nowIso = new Date().toISOString();
+            const updatedSteps = session.steps.map((s) =>
+              s.completedAt ? s : { ...s, completedAt: nowIso },
+            );
+            onUpdateSession({ ...session, steps: updatedSteps });
+            setCelebrate(true);
+          }}
+          onClose={() => setShowBakeMode(false)}
+        />
+      )}
     </div>
   );
 };

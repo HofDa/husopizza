@@ -2,6 +2,15 @@ export type YeastType = 'fresh' | 'dry' | 'sourdough';
 
 export type PrefermentType = 'none' | 'poolish' | 'biga';
 
+export type MixingMethod = 'hand' | 'machine';
+
+export interface FlourBlend {
+  /** Secondary flour name, e.g. 'Vollkornweizen', 'Semola', 'Dinkel' */
+  name: string;
+  /** Percentage of total flour (0–50) */
+  pct: number;
+}
+
 export type StepCategory =
   | 'preferment'
   | 'mix'
@@ -33,6 +42,10 @@ export interface PizzaRecipe {
   description: string;
   isPreset: boolean;
   flourRecommendation: string;
+  /** Optional secondary flour mixed into the total flour */
+  flourBlend?: FlourBlend;
+  /** Used for desired dough temperature (DDT) water temp recommendation */
+  mixingMethod?: MixingMethod;
   ovenTempC: number;
   ballCount: number;
   ballWeightG: number;
@@ -68,6 +81,9 @@ export interface PizzaRecipe {
 export interface IngredientBreakdown {
   totalDoughWeightG: number;
   totalFlourG: number;
+  /** Optional secondary flour weight (included in totalFlourG) */
+  secondaryFlourG?: number;
+  secondaryFlourName?: string;
   totalWaterG: number;
   saltG: number;
   oilG: number;
@@ -134,10 +150,29 @@ export interface BakeSession {
   steps: ScheduledStep[];
   /** Checked ingredient keys for Mise-en-Place checklist */
   checkedIngredients: Record<string, boolean>;
+  /** Snapshot of chosen pizza toppings when this Backplan was started */
+  toppingCounts?: Record<string, number>;
   /** User exported the plan to the calendar or dismissed the calendar tip */
   calendarHintDismissed?: boolean;
+  /** Whether user already logged a bake journal entry for this session */
+  journalLogged?: boolean;
   createdAt: string;
   calculation: IngredientBreakdown;
   yeastType: YeastType;
   flourRecommendation: string;
+}
+
+export interface BakeLogEntry {
+  id: string;
+  recipeId: string;
+  recipeName: string;
+  sessionId?: string;
+  date: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  tags: string[];
+  note: string;
+  hydrationPct: number;
+  ballCount: number;
+  ballWeightG: number;
+  ovenTempC: number;
 }

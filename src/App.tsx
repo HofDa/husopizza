@@ -4,12 +4,14 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Download,
   Moon,
   Share,
   Sparkles,
   Sun,
   UtensilsCrossed,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { RecipeCalculator } from './components/RecipeCalculator';
@@ -18,23 +20,35 @@ import { ScheduleModal } from './components/ScheduleModal';
 import { SharedRecipeModal } from './components/SharedRecipeModal';
 import { TimelineView } from './components/TimelineView';
 import { PRESET_RECIPES } from './data/presets';
-import type { BakeSession, PizzaRecipe, ScheduleMode } from './types/pizza';
+import type { PizzaTopping } from './data/toppings';
+import type { BakeLogEntry, BakeSession, PizzaRecipe, ScheduleMode } from './types/pizza';
 import {
   playReminderChime,
   sendBrowserNotification,
   triggerVibration,
 } from './utils/notifications';
 import {
+  getAllToppings,
+  loadCustomToppings,
+  loadToppingCounts,
+  reconcileToppingCounts,
+  saveCustomToppings,
+} from './utils/shopping';
+import {
+  buildFullBackup,
   loadActiveSessionId,
+  loadBakeLogs,
   loadRecipes,
   loadSessions,
   loadSoundEnabled,
   saveActiveSessionId,
+  saveBakeLogs,
   saveRecipes,
   saveSessions,
   saveSoundEnabled,
+  type ParsedImport,
 } from './utils/storage';
-import { createBakeSession, formatTimeShort } from './utils/timeline';
+import { createBakeSession, formatTimeShort, snoozeSessionStep } from './utils/timeline';
 import {
   getPushAvailability,
   reminderNotification,
@@ -77,9 +91,18 @@ const TAB_HASH: Record<Tab, string> = {
 };
 
 function hashToTab(hash: string): Tab {
-  if (hash === TAB_HASH.calculator) return 'calculator';
-  if (hash === TAB_HASH.timeline) return 'timeline';
+  const base = hash.split('?')[0];
+  if (base === TAB_HASH.calculator) return 'calculator';
+  if (base === TAB_HASH.timeline) return 'timeline';
   return 'recipes';
+}
+
+function parseNotifTag(tag: string): { sessionId: string; stepIndex: number } | null {
+  const match = /^husopizza-(.+)-(\d+)$/.exec(tag);
+  if (!match) return null;
+  const stepIndex = Number(match[2]);
+  if (!Number.isInteger(stepIndex) || stepIndex < 0) return null;
+  return { sessionId: match[1], stepIndex };
 }
 
 interface ActiveAlarm {
@@ -109,6 +132,11 @@ export const App: React.FC = () => {
     () => loadRecipes()[0]?.id ?? PRESET_RECIPES[0].id,
   );
   const [sessions, setSessions] = useState<BakeSession[]>(() => loadSessions());
+  const [bakeLogs, setBakeLogs] = useState<BakeLogEntry[]>(() => loadBakeLogs());
+  const [customToppings, setCustomToppings] = useState<PizzaTopping[]>(() => loadCustomToppings());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
     const saved = loadActiveSessionId();
     const list = loadSessions();
@@ -198,6 +226,26 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveSoundEnabled(soundEnabled);
   }, [soundEnabled]);
+
+  useEffect(() => {
+    saveBakeLogs(bakeLogs);
+  }, [bakeLogs]);
+
+  useEffect(() => {
+    saveCustomToppings(customToppings);
+  }, [customToppings]);
+
+  // Offline / Online indicator
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   // Capture PWA install prompt
   useEffect(() => {
@@ -356,6 +404,102 @@ export const App: React.FC = () => {
     [sessions],
   );
 
+  // Sync home-screen App Badge with number of currently due/overdue steps
+  const dueStepCount = useMemo(() => {
+    let count = 0;
+    for (const s of sessions) {
+      for (const st of s.steps) {
+        if (!st.completedAt && new Date(st.scheduledAt).getTime() <= nowMs) {
+          count += 1;
+          break; // at most 1 badge count per active Backplan
+        }
+      }
+    }
+    return count;
+  }, [sessions, nowMs]);
+
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      setAppBadge?: (count?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (typeof nav.setAppBadge !== 'function') return;
+    if (dueStepCount > 0) {
+      nav.setAppBadge(dueStepCount).catch(() => {});
+    } else if (typeof nav.clearAppBadge === 'function') {
+      nav.clearAppBadge().catch(() => {});
+    }
+  }, [dueStepCount]);
+
+  // Handle lock-screen Notification quick actions ("done" / "snooze") via SW postMessage or hash query
+  const applyNotificationAction = useCallback(
+    (action: string, tag: string) => {
+      const parsed = parseNotifTag(tag);
+      if (!parsed) return;
+      if (action === 'done') {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id !== parsed.sessionId
+              ? s
+              : {
+                  ...s,
+                  steps: s.steps.map((st, idx) =>
+                    idx === parsed.stepIndex
+                      ? { ...st, completedAt: new Date().toISOString() }
+                      : st,
+                  ),
+                },
+          ),
+        );
+        setActiveAlarm(null);
+        showToast('✅ Schritt über Benachrichtigung abgehakt');
+      } else if (action === 'snooze') {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id !== parsed.sessionId ? s : snoozeSessionStep(s, parsed.stepIndex, 10),
+          ),
+        );
+        setActiveAlarm(null);
+        showToast('⏰ Um 10 Minuten verschoben');
+      }
+    },
+    [showToast],
+  );
+
+  useEffect(() => {
+    const onSwMessage = (event: MessageEvent) => {
+      const d = event.data as { type?: string; action?: string; tag?: string } | null;
+      if (d?.type === 'husopizza-notif-action' && d.action && d.tag) {
+        applyNotificationAction(d.action, d.tag);
+      }
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+    }
+
+    const checkHashAction = () => {
+      const qIdx = window.location.hash.indexOf('?');
+      if (qIdx < 0) return;
+      const params = new URLSearchParams(window.location.hash.slice(qIdx + 1));
+      const act = params.get('act');
+      const tag = params.get('tag');
+      if (act && tag) {
+        applyNotificationAction(act, tag);
+        window.history.replaceState(null, '', TAB_HASH.timeline);
+        setTab('timeline');
+      }
+    };
+    checkHashAction();
+    window.addEventListener('hashchange', checkHashAction);
+
+    return () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
+      window.removeEventListener('hashchange', checkHashAction);
+    };
+  }, [applyNotificationAction]);
+
   // Recipe actions
   const handleSelectRecipe = (id: string) => {
     setSelectedRecipeId(id);
@@ -497,14 +641,57 @@ export const App: React.FC = () => {
     writeFlag(IOS_HINT_KEY);
   };
 
-  const handleImportRecipes = (imported: PizzaRecipe[]) => {
-    setRecipes((prev) => {
-      const existingIds = new Set(prev.map((r) => r.id));
-      const additions = imported.map((r, i) =>
-        existingIds.has(r.id) ? { ...r, id: `imported-${Date.now()}-${i}`, isPreset: false } : r,
-      );
-      return [...additions, ...prev];
-    });
+  const handleExportFullBackup = () => {
+    const backup = buildFullBackup({ recipes, sessions, bakeLogs, customToppings });
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `husopizza-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('💾 Voll-Backup gespeichert (Rezepte, Pläne, Tagebuch & Beläge)');
+  };
+
+  const handleImportBackup = (imported: ParsedImport) => {
+    if (imported.recipes.length > 0) {
+      setRecipes((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id));
+        const additions = imported.recipes.map((r, i) =>
+          existingIds.has(r.id) ? { ...r, id: `imported-${Date.now()}-${i}`, isPreset: false } : r,
+        );
+        return [...additions, ...prev];
+      });
+    }
+    if (imported.customToppings && imported.customToppings.length > 0) {
+      setCustomToppings((prev) => {
+        const existingIds = new Set(prev.map((t) => t.id));
+        const fresh = imported.customToppings!.filter((t) => !existingIds.has(t.id));
+        return [...fresh, ...prev];
+      });
+    }
+    if (imported.bakeLogs && imported.bakeLogs.length > 0) {
+      setBakeLogs((prev) => {
+        const existingIds = new Set(prev.map((l) => l.id));
+        const fresh = imported.bakeLogs!.filter((l) => !existingIds.has(l.id));
+        return [...fresh, ...prev];
+      });
+    }
+    if (imported.sessions && imported.sessions.length > 0) {
+      setSessions((prev) => {
+        const existingIds = new Set(prev.map((s) => s.id));
+        const fresh = imported.sessions!.filter((s) => !existingIds.has(s.id));
+        return [...fresh, ...prev];
+      });
+    }
+    const parts: string[] = [];
+    if (imported.recipes.length > 0) parts.push(`${imported.recipes.length} Rezept(e)`);
+    if (imported.customToppings?.length) parts.push(`${imported.customToppings.length} Belag/Beläge`);
+    if (imported.bakeLogs?.length) parts.push(`${imported.bakeLogs.length} Tagebuch-Einträge`);
+    if (imported.sessions?.length) parts.push(`${imported.sessions.length} Backpläne`);
+    showToast(`📥 Importiert: ${parts.join(', ')}`);
   };
 
   // Session actions
@@ -513,12 +700,42 @@ export const App: React.FC = () => {
     anchorDate: Date,
     reminderLeadMinutes: number,
   ) => {
-    const session = createBakeSession(selectedRecipe, mode, anchorDate, reminderLeadMinutes);
+    const catalogue = getAllToppings(customToppings);
+    const snapshotToppings = reconcileToppingCounts(
+      loadToppingCounts(selectedRecipe.id),
+      selectedRecipe.ballCount,
+      catalogue,
+    );
+    const session = createBakeSession(
+      selectedRecipe,
+      mode,
+      anchorDate,
+      reminderLeadMinutes,
+      snapshotToppings,
+    );
     setSessions((prev) => [session, ...prev]);
     setActiveSessionId(session.id);
     setShowScheduleModal(false);
     changeTab('timeline');
     showToast('🎉 Backplan gestartet – ich erinnere dich!');
+  };
+
+  const handleSaveBakeLog = (entry: BakeLogEntry) => {
+    setBakeLogs((prev) => [entry, ...prev]);
+    showToast('📓 Im Backtagebuch gespeichert!');
+  };
+
+  const handleDeleteBakeLog = (id: string) => {
+    setBakeLogs((prev) => prev.filter((l) => l.id !== id));
+  };
+
+  const handleAddCustomTopping = (topping: PizzaTopping) => {
+    setCustomToppings((prev) => [topping, ...prev]);
+  };
+
+  const handleDeleteCustomTopping = (id: string) => {
+    setCustomToppings((prev) => prev.filter((t) => t.id !== id));
+    showToast('🗑️ Eigenen Belag entfernt');
   };
 
   const handleUpdateSession = (updated: BakeSession) => {
@@ -568,6 +785,17 @@ export const App: React.FC = () => {
       }),
     );
     setActiveAlarm(null);
+  };
+
+  const handleSnoozeAlarmStep = () => {
+    if (!activeAlarm) return;
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id !== activeAlarm.sessionId ? s : snoozeSessionStep(s, activeAlarm.stepIndex, 10),
+      ),
+    );
+    setActiveAlarm(null);
+    showToast('⏰ Um 10 Minuten verschoben');
   };
 
   return (
@@ -638,6 +866,13 @@ export const App: React.FC = () => {
 
       {/* Main Content */}
       <main className="main-content">
+        {!isOnline && (
+          <div className="offline-pill" role="status">
+            <WifiOff size={15} />
+            <span>Offline-Modus – Rezepte, Rechner & lokale Timer laufen normal weiter.</span>
+          </div>
+        )}
+
         {showIosHint && (
           <div className="ios-hint" role="note">
             <span className="ios-hint-emoji" aria-hidden="true">📲</span>
@@ -689,6 +924,19 @@ export const App: React.FC = () => {
                   borderColor: 'transparent',
                   color: '#fff',
                 }}
+                onClick={handleSnoozeAlarmStep}
+              >
+                <Clock size={14} />
+                +10 Min.
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  background: 'rgba(255,255,255,0.16)',
+                  borderColor: 'transparent',
+                  color: '#fff',
+                }}
                 onClick={() => {
                   setActiveSessionId(activeAlarm.sessionId);
                   changeTab('timeline');
@@ -717,6 +965,7 @@ export const App: React.FC = () => {
         {tab === 'recipes' && (
           <RecipeGallery
             recipes={recipes}
+            bakeLogs={bakeLogs}
             selectedRecipeId={selectedRecipe.id}
             onSelectRecipe={handleSelectRecipe}
             onPlanRecipe={handlePlanRecipe}
@@ -724,7 +973,8 @@ export const App: React.FC = () => {
             onCreateRecipe={handleCreateRecipe}
             onDeleteRecipe={handleDeleteRecipe}
             onResetPresets={handleResetPresets}
-            onImportRecipes={handleImportRecipes}
+            onExportFullBackup={handleExportFullBackup}
+            onImportBackup={handleImportBackup}
             onShareRecipe={handleShareRecipe}
           />
         )}
@@ -732,6 +982,10 @@ export const App: React.FC = () => {
         {tab === 'calculator' && (
           <RecipeCalculator
             recipe={selectedRecipe}
+            bakeLogs={bakeLogs}
+            customToppings={customToppings}
+            onAddCustomTopping={handleAddCustomTopping}
+            onDeleteCustomTopping={handleDeleteCustomTopping}
             onUpdateRecipe={handleUpdateRecipe}
             onDuplicateRecipe={handleDuplicateRecipe}
             onResetRecipe={handleResetRecipe}
@@ -745,6 +999,8 @@ export const App: React.FC = () => {
           <TimelineView
             sessions={sessions}
             activeSessionId={activeSessionId}
+            bakeLogs={bakeLogs}
+            customToppings={customToppings}
             nowMs={nowMs}
             soundEnabled={soundEnabled}
             wakeLockActive={wakeLockActive}
@@ -752,8 +1008,11 @@ export const App: React.FC = () => {
             onSelectSession={setActiveSessionId}
             onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
+            onSaveBakeLog={handleSaveBakeLog}
+            onDeleteBakeLog={handleDeleteBakeLog}
             onToggleSound={() => setSoundEnabled((s) => !s)}
             onToggleWakeLock={toggleWakeLock}
+            onEnsureWakeLock={acquireWakeLock}
             onGoToRecipes={() => changeTab('recipes')}
             pushStatus={pushStatus}
             onPushPermissionChanged={() => setPushNonce((n) => n + 1)}
